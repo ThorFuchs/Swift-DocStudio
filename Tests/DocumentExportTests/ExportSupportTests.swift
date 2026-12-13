@@ -55,3 +55,7 @@ import Testing
     #expect(ExportFileNames.sanitized("  ") == "Export")
     #expect(ExportFileNames.sanitized("Kapitel 1: Start") == "Kapitel 1- Start")
 }
+
+@Test func optimizationIsAvailableEverywhere() {
+    #expect(PDFOutputOptimization.allCases == [.original, .screen, .compact])
+}

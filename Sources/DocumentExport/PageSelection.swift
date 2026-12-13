@@ -77,3 +77,16 @@ public struct ExportBitmapDimensions: Equatable, Sendable {
         height = Int(h)
     }
 }
+
+/// How `PDFOutputWriter` writes a PDF's images.
+///
+/// Declared on every platform, so settings can name it where PDFKit is
+/// missing.
+public enum PDFOutputOptimization: String, CaseIterable, Sendable {
+    /// The images as they are.
+    case original
+    /// Images downsampled for screens.
+    case screen
+    /// Downsampled and saved as JPEG.
+    case compact
+}

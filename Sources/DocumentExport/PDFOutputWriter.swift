@@ -2,8 +2,6 @@
 import Foundation
 import PDFKit
 
-public enum PDFOutputOptimization: Sendable { case original, screen, compact }
-
 public struct PDFOutputResult: Sendable {
     public let data: Data
     public let pageCount: Int
