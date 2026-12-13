@@ -1,0 +1,20 @@
+// swift-tools-version: 6.2
+import PackageDescription
+
+// Building blocks shared by the document apps: ViewMarkdown and TypstDocs.
+// Each product stands alone, so an app links only what it uses.
+let package = Package(
+    name: "Swift-DocStudio",
+    platforms: [.macOS(.v15), .iOS(.v18), .visionOS(.v2)],
+    products: [
+        .library(name: "FontLibrary", targets: ["FontLibrary"])
+    ],
+    targets: [
+        .target(
+            name: "FontLibrary",
+            resources: [.copy("Resources/UnicodeBlocks-18.0.0.txt")]
+        ),
+        .testTarget(name: "FontLibraryTests", dependencies: ["FontLibrary"]),
+    ],
+    swiftLanguageModes: [.v6]
+)
