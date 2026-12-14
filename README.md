@@ -1,7 +1,7 @@
 # Swift-DocStudio
 
 Building blocks shared by the document apps ViewMarkdown and TypstDocs:
-fonts first, styles and export to follow. Each product stands alone, so an app
+fonts and export first, styles to follow. Each product stands alone, so an app
 links only what it uses. The package has no dependencies.
 
 ## Products
@@ -9,6 +9,7 @@ links only what it uses. The package has no dependencies.
 | Product | What it does |
 | --- | --- |
 | `FontLibrary` | A private, content-addressed font library: import, Google Fonts with verified licenses, face analysis, Unicode blocks |
+| `DocumentExport` | Format-agnostic PDF post-processing: page selection, optimization, PNG/JPEG pages, Quartz filters |
 
 ## FontLibrary
 
@@ -41,6 +42,34 @@ font, and `FontUnicodeBlocks` names the Unicode 18 blocks.
 
 On Linux everything builds and the storage, Google Fonts and Unicode parts
 work; reading fonts needs Core Text, so it is Apple platforms only.
+
+## DocumentExport
+
+The export helpers work on PDF bytes that the app already made, with Typst,
+WebKit or anything else. They never touch a live view.
+
+```swift
+import DocumentExport
+
+let pdf = try session.compile().pdf
+let output = try PDFOutputWriter.make(
+    pdf, expectedPageCount: pageCount, selection: .ranges("1-3, 5"), optimization: .screen)
+let pages = try PDFPageRasterizer.render(pdf, options: PDFRasterOptions(dpi: 144, encoding: .png))
+let names = ExportFileNames.pages(
+    base: "report", numbers: pages.map(\.number), pageCount: pageCount, pathExtension: "png")
+```
+
+- `ExportPageSelection` reads ranges such as `1-3, 5` and never clamps a
+  page that is not there.
+- `PDFOutputWriter` keeps the exact bytes for a whole, unoptimized document.
+  Every rewrite is checked for page count, geometry, rotation and text.
+- `PDFPageRasterizer` plans the pixel budget from the real crop boxes before
+  it draws (72, 144, 300 or 600 DPI; 600 for one page only).
+- `QuartzPDFOutput` applies the system's installed Quartz filters (macOS).
+- `ExportFileNames` names one file per page so they sort in page order.
+
+Page selection and file names work everywhere, including Linux. PDF writing
+needs PDFKit, rasterizing Core Graphics and ImageIO.
 
 ## Requirements
 

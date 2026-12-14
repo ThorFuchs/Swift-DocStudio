@@ -37,5 +37,5 @@ jobs:
       - run: swift test
       - name: Build for iOS
         run: |
-          xcodebuild build -scheme Swift-DocStudio -destination 'generic/platform=iOS' \
+          xcodebuild build -scheme Swift-DocStudio-Package -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/ios" -quiet

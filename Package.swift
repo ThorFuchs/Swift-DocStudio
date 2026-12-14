@@ -7,7 +7,8 @@ let package = Package(
     name: "Swift-DocStudio",
     platforms: [.macOS(.v15), .iOS(.v18), .visionOS(.v2)],
     products: [
-        .library(name: "FontLibrary", targets: ["FontLibrary"])
+        .library(name: "FontLibrary", targets: ["FontLibrary"]),
+        .library(name: "DocumentExport", targets: ["DocumentExport"]),
     ],
     targets: [
         .target(
@@ -15,6 +16,8 @@ let package = Package(
             resources: [.copy("Resources/UnicodeBlocks-18.0.0.txt")]
         ),
         .testTarget(name: "FontLibraryTests", dependencies: ["FontLibrary"]),
+        .target(name: "DocumentExport"),
+        .testTarget(name: "DocumentExportTests", dependencies: ["DocumentExport"]),
     ],
     swiftLanguageModes: [.v6]
 )
