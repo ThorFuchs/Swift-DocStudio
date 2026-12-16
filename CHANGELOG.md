@@ -9,6 +9,12 @@
   replacements to files that are not open and undoes them, leaving alone
   files that changed since). `ProjectSearchMatcher.edit(in:with:)` gives one
   edit for an editor, so replacing in an open file is a single undo step.
+- `ProjectArchive`: ZIP archives of project folders. `ProjectArchive`
+  packs a folder (without hidden items) and unpacks an archive, such as a
+  typst.app download, into a new folder, dropping `__MACOSX` and a single
+  top folder. `ZipArchive` reads and writes stored and Deflate entries in
+  memory with path, CRC and size checks against unsafe archives. Links the
+  system zlib.
 
 ## 0.4.0
 

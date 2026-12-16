@@ -2,7 +2,8 @@
 
 Building blocks shared by the document apps ViewMarkdown, TypstDocs and
 CodeDocs: fonts, styles, export and project folders. Each product stands alone, so an app
-links only what it uses. The package has no dependencies.
+links only what it uses. The package has no dependencies; `ProjectArchive`
+links the system zlib.
 
 ## Products
 
@@ -13,6 +14,7 @@ links only what it uses. The package has no dependencies.
 | `DocumentExport` | Format-agnostic PDF post-processing: page selection, optimization, PNG/JPEG pages, Quartz filters |
 | `DocumentStyles` | Document themes: one model for every app, built-in themes, a theme library, and projectors to Typst and CSS |
 | `ProjectFiles` | Project folders: listing for a sidebar, external changes, file management (new, rename, move, import, Trash) and find and replace across files |
+| `ProjectArchive` | ZIP archives: a project folder as ZIP, and a ZIP (such as a typst.app download) as a new project folder |
 
 ## FontLibrary
 
@@ -185,3 +187,26 @@ families Typst can use as `availableFamilies`: a family that isn't available
 is left out of the module, so Typst doesn't warn about it, and is listed in
 `missingFamilies` for the app to offer a download. In Typst, lengths become
 points (a CSS pixel is 0.75 pt) and the line length is left to the page.
+
+## ProjectArchive
+
+Packs a project folder into a ZIP archive and unpacks one into a new project
+folder. Hidden items such as `.git` and `.DS_Store` stay out of archives;
+unpacking drops `__MACOSX` and the one folder every entry is in, as in
+`Thesis/main.typ`.
+
+```swift
+import ProjectArchive
+
+let zip = try ProjectArchive.archive(folder: projectURL)
+let contents = try ProjectArchive.unpack(downloaded, to: parent.appendingPathComponent("Thesis"))
+contents.rootFolderName  // "Thesis" if the archive had one top folder
+contents.filePaths       // ["chapters/intro.typ", "main.typ"]
+```
+
+`ZipArchive` reads and writes the archives in memory, stored or with
+Deflate, and is safe for archives from anywhere: paths that leave the
+archive (`../`, absolute), symbolic links, damaged data and zip bombs are
+rejected or skipped (`ZipArchive.Limits`). ZIP64 and encrypted archives
+aren't supported. Unpacking builds the folder next to its destination and
+moves it into place, so it appears complete or not at all.
