@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `ProjectArchive`: ZIP archives of project folders. `ProjectArchive`
+  packs a folder (without hidden items) and unpacks an archive, such as a
+  typst.app download, into a new folder, dropping `__MACOSX` and a single
+  top folder. `ZipArchive` reads and writes stored and Deflate entries in
+  memory with path, CRC and size checks against unsafe archives. Links the
+  system zlib.
+
+## 0.4.0
+
 - `FontLibraryUI`: SwiftUI views of a font library for macOS and iPadOS:
   `FontLibraryView` (families, import, removal), `GoogleFontsView` and
   `FontFamilyDetailView` (specimen, faces, glyphs by Unicode block, metrics,
