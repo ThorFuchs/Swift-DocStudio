@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
+
+- `ProjectFiles`: project-wide find and replace. `ProjectSearchQuery` (case,
+  whole words, regular expressions with `$1` in replacements),
+  `ProjectSearch` (matches grouped by file with line and preview; open files'
+  unsaved texts win over the disk) and `ProjectTextChanges` (writes
+  replacements to files that are not open and undoes them, leaving alone
+  files that changed since). `ProjectSearchMatcher.edit(in:with:)` gives one
+  edit for an editor, so replacing in an open file is a single undo step.
+
+## 0.4.0
 
 - `FontLibraryUI`: SwiftUI views of a font library for macOS and iPadOS:
   `FontLibraryView` (families, import, removal), `GoogleFontsView` and

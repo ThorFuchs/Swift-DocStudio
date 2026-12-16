@@ -12,7 +12,7 @@ links only what it uses. The package has no dependencies.
 | `FontLibraryUI` | SwiftUI for the font library on Mac and iPad: families, Google Fonts, and a detail view with glyphs, metrics and license |
 | `DocumentExport` | Format-agnostic PDF post-processing: page selection, optimization, PNG/JPEG pages, Quartz filters |
 | `DocumentStyles` | Document themes: one model for every app, built-in themes, a theme library, and projectors to Typst and CSS |
-| `ProjectFiles` | Project folders: listing for a sidebar, external changes, and file management (new, rename, move, import, Trash) |
+| `ProjectFiles` | Project folders: listing for a sidebar, external changes, file management (new, rename, move, import, Trash) and find and replace across files |
 
 ## FontLibrary
 
@@ -128,6 +128,29 @@ Every operation stays inside the project folder and never replaces an item:
 a taken name throws `ProjectFileError.alreadyExists`, imports pick a free name
 as the Finder does for copies. `FileSnapshot` and `ExternalChange` tell a
 window when another app, or `git checkout`, changed an open file.
+
+### Find and replace in a project
+
+```swift
+let query = ProjectSearchQuery("old", isCaseSensitive: false, matchesWholeWords: true)
+// Open files are searched as their editors show them, saved or not.
+let results = try ProjectSearch.search(query, in: root, open: [openPath: editorText])
+for file in results.files {
+    for match in file.matches { print(file.path, match.line, match.preview) }
+}
+
+// Open file: one edit for the text view, so it's a single undo step.
+let edit = try query.matcher().edit(in: editorText, with: "new")
+
+// Other files: written to disk, and undone with `inverse`.
+let changes = try ProjectTextChanges.replacing(query, with: "new", inFiles: otherPaths, of: root)
+try changes.write(in: root)
+try changes.inverse.write(in: root)   // skips files that changed since
+```
+
+With `isRegularExpression`, the replacement can use `$1` for groups. Files
+that aren't UTF-8 text or are larger than 4 MB are left out; a search stops
+after 5,000 matches (`isTruncated`).
 
 ## DocumentStyles
 
