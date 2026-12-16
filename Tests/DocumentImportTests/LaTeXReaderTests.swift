@@ -103,12 +103,12 @@ struct LaTeXReaderTests {
         #expect(
             document.blocks == [
                 paragraph(
-                    t("Inline "), .math(latex: #"\newcommand{\R}{\mathbb{R}}x \in \R"#), t(" und "),
+                    t("Inline "), .math(latex: #"\def\R{\mathbb{R}}x \in \R"#), t(" und "),
                     .math(latex: "y"), t(".")),
                 .math(latex: "E = mc^2"),
                 paragraph(.bookmark("eq:1")),
                 .math(
-                    latex: #"\newcommand{\norm}[1]{\lVert #1 \rVert}\def\sgn{\operatorname{sgn}}"#
+                    latex: #"\def\norm#1{\lVert #1 \rVert}\def\sgn{\operatorname{sgn}}"#
                         + "\\begin{aligned}\na &= \\norm{b} \\\\ c &= \\sgn d\n\\end{aligned}"),
                 .math(latex: "z"),
             ])

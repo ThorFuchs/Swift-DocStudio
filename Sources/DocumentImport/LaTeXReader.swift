@@ -517,7 +517,12 @@ private struct Parser {
             let defaultArgument = optionalArgument()
             guard let body = argument() else { return }
             let options = (count > 0 ? "[\(count)]" : "") + (defaultArgument.map { "[\($0)]" } ?? "")
-            let definition = "\\newcommand{\\\(name)}\(options){\(body)}"
+            // \def, as KaTeX's \newcommand refuses names it defines itself
+            // (such as \R); a default argument needs \newcommand.
+            let pattern = (0..<count).map { "#\($0 + 1)" }.joined()
+            let definition =
+                defaultArgument == nil
+                ? "\\def\\\(name)\(pattern){\(body)}" : "\\newcommand{\\\(name)}\(options){\(body)}"
             if command == "providecommand", context.macros[name] != nil { return }
             store(
                 name,
