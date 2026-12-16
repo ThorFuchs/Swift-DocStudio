@@ -14,6 +14,7 @@ let package = Package(
         .library(name: "ProjectFiles", targets: ["ProjectFiles"]),
         .library(name: "DocumentStyles", targets: ["DocumentStyles"]),
         .library(name: "ProjectArchive", targets: ["ProjectArchive"]),
+        .library(name: "DocumentImport", targets: ["DocumentImport"]),
     ],
     targets: [
         .target(
@@ -32,6 +33,12 @@ let package = Package(
         .systemLibrary(name: "CZlib", providers: [.apt(["zlib1g-dev"])]),
         .target(name: "ProjectArchive", dependencies: ["CZlib"]),
         .testTarget(name: "ProjectArchiveTests", dependencies: ["ProjectArchive"]),
+        .target(name: "DocumentImport", dependencies: ["ProjectArchive"]),
+        .testTarget(
+            name: "DocumentImportTests",
+            dependencies: ["DocumentImport", "ProjectArchive"],
+            resources: [.copy("Fixtures")]
+        ),
     ],
     swiftLanguageModes: [.v6]
 )
