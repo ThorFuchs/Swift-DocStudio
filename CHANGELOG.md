@@ -1,7 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
+- `ProjectFiles`: project-wide find and replace. `ProjectSearchQuery` (case,
+  whole words, regular expressions with `$1` in replacements),
+  `ProjectSearch` (matches grouped by file with line and preview; open files'
+  unsaved texts win over the disk) and `ProjectTextChanges` (writes
+  replacements to files that are not open and undoes them, leaving alone
+  files that changed since). `ProjectSearchMatcher.edit(in:with:)` gives one
+  edit for an editor, so replacing in an open file is a single undo step.
 - `ProjectArchive`: ZIP archives of project folders. `ProjectArchive`
   packs a folder (without hidden items) and unpacks an archive, such as a
   typst.app download, into a new folder, dropping `__MACOSX` and a single
