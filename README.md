@@ -15,6 +15,7 @@ links the system zlib.
 | `DocumentStyles` | Document themes: one model for every app, built-in themes, a theme library, and projectors to Typst and CSS |
 | `ProjectFiles` | Project folders: listing for a sidebar, external changes, file management (new, rename, move, import, Trash) and find and replace across files |
 | `ProjectArchive` | ZIP archives: a project folder as ZIP, and a ZIP (such as a typst.app download) as a new project folder |
+| `DocumentImport` | Reads Word documents (DOCX) into a neutral document model that each app writes in its own format |
 
 ## FontLibrary
 
@@ -210,3 +211,28 @@ archive (`../`, absolute), symbolic links, damaged data and zip bombs are
 rejected or skipped (`ZipArchive.Limits`). ZIP64 and encrypted archives
 aren't supported. Unpacking builds the folder next to its destination and
 moves it into place, so it appears complete or not at all.
+
+## DocumentImport
+
+Reads a Word document (`.docx`) into `ImportedDocument`, a neutral model of
+blocks (title, headings, paragraphs, quotes, code, lists, tables, equations,
+page breaks) and inline content (styled text, links, images, footnotes,
+equations). Each app turns the model into its own format, such as Typst or
+Markdown. The reader is written in Swift on top of `ProjectArchive`; nothing
+runs outside the app.
+
+```swift
+import DocumentImport
+
+let document = try DocxReader.read(contentsOf: url)
+document.title   // from the Title paragraph or the document properties
+document.blocks  // [.title(...), .heading(level: 1, ...), .paragraph(...), ...]
+document.media   // images by relationship ID, with file names
+document.notes   // what was left out or simplified, for the import report
+```
+
+Headings come from outline levels and heading styles (also localized and
+derived ones), lists from Word numbering, tables keep merged cells, and
+equations (OMML) become LaTeX. Comments, headers and footers, text boxes,
+embedded objects and deleted tracked changes are left out and reported in
+`notes`.

@@ -15,6 +15,11 @@
   top folder. `ZipArchive` reads and writes stored and Deflate entries in
   memory with path, CRC and size checks against unsafe archives. Links the
   system zlib.
+- `DocumentImport`: Word import. `DocxReader` reads a `.docx` into
+  `ImportedDocument`, a neutral model of blocks and inline content: headings
+  from outline levels and styles, lists from numbering, tables with merged
+  cells, links, bookmarks, images, footnotes and endnotes, and equations
+  converted from OMML to LaTeX. What it leaves out is listed in `notes`.
 
 ## 0.4.0
 
