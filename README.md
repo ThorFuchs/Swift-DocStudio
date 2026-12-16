@@ -15,7 +15,7 @@ links the system zlib.
 | `DocumentStyles` | Document themes: one model for every app, built-in themes, a theme library, and projectors to Typst and CSS |
 | `ProjectFiles` | Project folders: listing for a sidebar, external changes, file management (new, rename, move, import, Trash) and find and replace across files |
 | `ProjectArchive` | ZIP archives: a project folder as ZIP, and a ZIP (such as a typst.app download) as a new project folder |
-| `DocumentImport` | Reads Word documents (DOCX) into a neutral document model that each app writes in its own format |
+| `DocumentImport` | Reads Word (DOCX) and LaTeX documents into a neutral document model that each app writes in its own format |
 
 ## FontLibrary
 
@@ -236,3 +236,18 @@ derived ones), lists from Word numbering, tables keep merged cells, and
 equations (OMML) become LaTeX. Comments, headers and footers, text boxes,
 embedded objects and deleted tracked changes are left out and reported in
 `notes`.
+
+`LaTeXReader` reads LaTeX into the same model, without running TeX. It
+covers what most articles, theses and notes use: sections and chapters, text
+styles, lists, tables with `\multicolumn` and `\multirow`, figures,
+footnotes, links, labels and references, quotes, verbatim code and
+theorem-like environments. Formulas stay LaTeX for the app to convert, with
+the definitions of the macros they use; text macros are expanded.
+
+```swift
+let document = try LaTeXReader.read(contentsOf: mainTeX)  // \input files are read next to it
+```
+
+References become links named after their labels (LaTeX's numbers aren't
+known without running TeX), citations keep their keys, and unknown commands
+keep their text; all of this is listed in `notes`.

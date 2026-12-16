@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- `DocumentImport`: Word import. `DocxReader` reads a `.docx` into
+  `ImportedDocument`, a neutral model of blocks and inline content: headings
+  from outline levels and styles, lists from numbering, tables with merged
+  cells, links, bookmarks, images, footnotes and endnotes, and equations
+  converted from OMML to LaTeX. What it leaves out is listed in `notes`.
+- `DocumentImport`: LaTeX import. `LaTeXReader` reads LaTeX without running
+  TeX into the same model: sectioning (with chapters), text styles and
+  switches, lists, `tabular` with `\multicolumn` and `\multirow`, figures
+  with `\includegraphics`, footnotes, links, labels and references,
+  citations as their keys, quotes, verbatim code, theorem-like environments,
+  German `babel` shorthands and accents. Formulas stay LaTeX, with the
+  definitions of the macros they use; text macros (`\newcommand`, `\def`)
+  are expanded, and `\input`/`\include` read files next to the main file.
+
 ## 0.5.0
 
 - `ProjectFiles`: project-wide find and replace. `ProjectSearchQuery` (case,
@@ -15,11 +31,6 @@
   top folder. `ZipArchive` reads and writes stored and Deflate entries in
   memory with path, CRC and size checks against unsafe archives. Links the
   system zlib.
-- `DocumentImport`: Word import. `DocxReader` reads a `.docx` into
-  `ImportedDocument`, a neutral model of blocks and inline content: headings
-  from outline levels and styles, lists from numbering, tables with merged
-  cells, links, bookmarks, images, footnotes and endnotes, and equations
-  converted from OMML to LaTeX. What it leaves out is listed in `notes`.
 
 ## 0.4.0
 
