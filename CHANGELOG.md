@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `FontLibraryUI`: SwiftUI views of a font library for macOS and iPadOS:
+  `FontLibraryView` (families, import, removal), `GoogleFontsView` and
+  `FontFamilyDetailView` (specimen, faces, glyphs by Unicode block, metrics,
+  languages, license; ported from MarkDocs' Font Studio), with the shared
+  `FontLibraryModel`.
+- `FontLibrary`: `FontLibraryIndex` (the faces of a library as JSON next to
+  the font files, with import, removal and Google Fonts install) and
+  `GoogleFontsBrowser` (catalog search, style names), moved from TypstDocs.
+
 - `DocumentStyles`: document themes shared by the apps. A neutral theme
   model (fonts, colors for light and dark, backgrounds, scales and the style
   of each role) that reads MarkDocs' Theme Studio JSON, validation, the six

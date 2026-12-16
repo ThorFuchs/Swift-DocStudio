@@ -9,6 +9,7 @@ links only what it uses. The package has no dependencies.
 | Product | What it does |
 | --- | --- |
 | `FontLibrary` | A private, content-addressed font library: import, Google Fonts with verified licenses, face analysis, Unicode blocks |
+| `FontLibraryUI` | SwiftUI for the font library on Mac and iPad: families, Google Fonts, and a detail view with glyphs, metrics and license |
 | `DocumentExport` | Format-agnostic PDF post-processing: page selection, optimization, PNG/JPEG pages, Quartz filters |
 | `DocumentStyles` | Document themes: one model for every app, built-in themes, a theme library, and projectors to Typst and CSS |
 | `ProjectFiles` | Project folders: listing for a sidebar, external changes, and file management (new, rename, move, import, Trash) |
@@ -44,6 +45,27 @@ font, and `FontUnicodeBlocks` names the Unicode 18 blocks.
 
 On Linux everything builds and the storage, Google Fonts and Unicode parts
 work; reading fonts needs Core Text, so it is Apple platforms only.
+
+`FontLibraryIndex` keeps the faces of a library as `faces.json` next to the
+font files, for apps that don't keep them elsewhere.
+
+## FontLibraryUI
+
+The views of the font library, for macOS and iPadOS. An app makes one
+`FontLibraryModel` and shares it between its windows:
+
+```swift
+import FontLibraryUI
+
+let fonts = FontLibraryModel(application: "TypstDocs", keychainService: "com.thorfuchs.TypstDocs.google-fonts")
+
+FontLibraryView(model: fonts)                       // families → FontFamilyDetailView
+GoogleFontsView(model: fonts, query: "Literata")    // e.g. for a missing family
+```
+
+`fonts.revision` counts changes, so an app can rebuild what it made from the
+fonts, such as a Typst font set. Library faces are registered for the app's
+own process at launch, so each face shows in itself.
 
 ## DocumentExport
 
