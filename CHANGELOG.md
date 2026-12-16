@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `DocumentStyles`: document themes shared by the apps. A neutral theme
+  model (fonts, colors for light and dark, backgrounds, scales and the style
+  of each role) that reads MarkDocs' Theme Studio JSON, validation, the six
+  built-in themes, a file-based `ThemeLibrary`, and projectors to a Typst
+  module (`TypstThemeProjector`) and to CSS (`CSSThemeProjector`).
+
+## 0.3.0
+
 - `ProjectFiles`: the project folder model from CodeDocs and TypstDocs
   (`ProjectFolder`, `ProjectItem`, `FileSnapshot`, `ExternalChange`),
   `ProjectPath`, and `ProjectFileOperations` to create, rename, move, import,

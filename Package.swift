@@ -11,6 +11,7 @@ let package = Package(
         .library(name: "FontLibrary", targets: ["FontLibrary"]),
         .library(name: "DocumentExport", targets: ["DocumentExport"]),
         .library(name: "ProjectFiles", targets: ["ProjectFiles"]),
+        .library(name: "DocumentStyles", targets: ["DocumentStyles"]),
     ],
     targets: [
         .target(
@@ -22,6 +23,8 @@ let package = Package(
         .testTarget(name: "DocumentExportTests", dependencies: ["DocumentExport"]),
         .target(name: "ProjectFiles"),
         .testTarget(name: "ProjectFilesTests", dependencies: ["ProjectFiles"]),
+        .target(name: "DocumentStyles"),
+        .testTarget(name: "DocumentStylesTests", dependencies: ["DocumentStyles"]),
     ],
     swiftLanguageModes: [.v6]
 )

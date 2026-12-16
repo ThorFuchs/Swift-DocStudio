@@ -1,7 +1,7 @@
 # Swift-DocStudio
 
 Building blocks shared by the document apps ViewMarkdown, TypstDocs and
-CodeDocs: fonts, export and project folders, styles to follow. Each product stands alone, so an app
+CodeDocs: fonts, styles, export and project folders. Each product stands alone, so an app
 links only what it uses. The package has no dependencies.
 
 ## Products
@@ -10,6 +10,7 @@ links only what it uses. The package has no dependencies.
 | --- | --- |
 | `FontLibrary` | A private, content-addressed font library: import, Google Fonts with verified licenses, face analysis, Unicode blocks |
 | `DocumentExport` | Format-agnostic PDF post-processing: page selection, optimization, PNG/JPEG pages, Quartz filters |
+| `DocumentStyles` | Document themes: one model for every app, built-in themes, a theme library, and projectors to Typst and CSS |
 | `ProjectFiles` | Project folders: listing for a sidebar, external changes, and file management (new, rename, move, import, Trash) |
 
 ## FontLibrary
@@ -105,3 +106,37 @@ Every operation stays inside the project folder and never replaces an item:
 a taken name throws `ProjectFileError.alreadyExists`, imports pick a free name
 as the Finder does for copies. `FileSnapshot` and `ExternalChange` tell a
 window when another app, or `git checkout`, changed an open file.
+
+## DocumentStyles
+
+A theme names fonts, colors for light and dark, backgrounds and scales, and
+styles each role of a document with them: paper, body, headings 1 to 6,
+paragraph, link, strong, emphasis, block quote, code block, table header,
+lists and their markers. The JSON form is how the apps exchange themes; it
+reads themes exported from MarkDocs' Theme Studio.
+
+```swift
+import DocumentStyles
+
+let library = try ThemeLibrary.forApplication("TypstDocs/Themes")
+let theme = library.allThemes()[0]                // the built-in "Petrol"
+let resolved = try ResolvedTheme(theme)           // validated, defaults filled in
+
+// Typst: a module with a `theme` function for a show rule.
+let module = TypstThemeProjector.module(
+    for: resolved, options: TypstThemeOptions(availableFamilies: families))
+try module.source.write(to: projectRoot.appendingPathComponent("theme.typ"), atomically: true, encoding: .utf8)
+// main.typ starts with TypstThemeProjector.importLines():
+//   #import "theme.typ": theme
+//   #show: theme
+
+// HTML: a style sheet for the element that holds the document.
+let css = CSSThemeProjector.stylesheet(for: resolved, mode: .dark, scope: "main")
+```
+
+Built-in themes are never written; `customizedCopy()` makes a personal theme
+to edit, and `ThemeLibrary.save(_:)` stores it as its next revision. Pass the
+families Typst can use as `availableFamilies`: a family that isn't available
+is left out of the module, so Typst doesn't warn about it, and is listed in
+`missingFamilies` for the app to offer a download. In Typst, lengths become
+points (a CSS pixel is 0.75 pt) and the line length is left to the page.
