@@ -9,8 +9,10 @@ let package = Package(
     platforms: [.macOS(.v15), .iOS(.v18), .visionOS(.v2)],
     products: [
         .library(name: "FontLibrary", targets: ["FontLibrary"]),
+        .library(name: "FontLibraryUI", targets: ["FontLibraryUI"]),
         .library(name: "DocumentExport", targets: ["DocumentExport"]),
         .library(name: "ProjectFiles", targets: ["ProjectFiles"]),
+        .library(name: "DocumentStyles", targets: ["DocumentStyles"]),
     ],
     targets: [
         .target(
@@ -18,10 +20,13 @@ let package = Package(
             resources: [.copy("Resources/UnicodeBlocks-18.0.0.txt")]
         ),
         .testTarget(name: "FontLibraryTests", dependencies: ["FontLibrary"]),
+        .target(name: "FontLibraryUI", dependencies: ["FontLibrary"]),
         .target(name: "DocumentExport"),
         .testTarget(name: "DocumentExportTests", dependencies: ["DocumentExport"]),
         .target(name: "ProjectFiles"),
         .testTarget(name: "ProjectFilesTests", dependencies: ["ProjectFiles"]),
+        .target(name: "DocumentStyles"),
+        .testTarget(name: "DocumentStylesTests", dependencies: ["DocumentStyles"]),
     ],
     swiftLanguageModes: [.v6]
 )
