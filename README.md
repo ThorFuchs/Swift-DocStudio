@@ -1,7 +1,7 @@
 # Swift-DocStudio
 
-Building blocks shared by the document apps ViewMarkdown and TypstDocs:
-fonts and export first, styles to follow. Each product stands alone, so an app
+Building blocks shared by the document apps ViewMarkdown, TypstDocs and
+CodeDocs: fonts, export and project folders, styles to follow. Each product stands alone, so an app
 links only what it uses. The package has no dependencies.
 
 ## Products
@@ -10,6 +10,7 @@ links only what it uses. The package has no dependencies.
 | --- | --- |
 | `FontLibrary` | A private, content-addressed font library: import, Google Fonts with verified licenses, face analysis, Unicode blocks |
 | `DocumentExport` | Format-agnostic PDF post-processing: page selection, optimization, PNG/JPEG pages, Quartz filters |
+| `ProjectFiles` | Project folders: listing for a sidebar, external changes, and file management (new, rename, move, import, Trash) |
 
 ## FontLibrary
 
@@ -80,3 +81,27 @@ Swift 6.2 or later; macOS 15, iOS 18 or visionOS 2. Linux for the parts above.
 Apache 2.0. `UnicodeBlocks-18.0.0.txt` is the Unicode Character Database's
 `Blocks.txt`, under the [Unicode License](https://www.unicode.org/terms_of_use.html),
 with its header intact.
+
+## ProjectFiles
+
+The folder model of a project window, taken from CodeDocs, and the file
+operations behind its sidebar. No UI, so it builds and tests on Linux.
+
+```swift
+import ProjectFiles
+
+let items = try ProjectFolder.items(in: root)            // folders first, no .git or .DS_Store
+let files = ProjectFileOperations(root: root)
+let chapter = try files.createFile(named: "intro.typ", in: root)
+let renamed = try files.rename(chapter, to: "Intro.typ")  // a case-only rename works too
+try files.importItems(droppedURLs, into: root)           // "figure.png" → "figure 2.png" if taken
+try files.moveToTrash(renamed)                           // throws where there is no Trash: offer delete(_:)
+
+// Follow an open file or a setting when its folder is renamed.
+let main = ProjectPath.moved("ch/main.typ", from: "ch", to: "chapters")  // "chapters/main.typ"
+```
+
+Every operation stays inside the project folder and never replaces an item:
+a taken name throws `ProjectFileError.alreadyExists`, imports pick a free name
+as the Finder does for copies. `FileSnapshot` and `ExternalChange` tell a
+window when another app, or `git checkout`, changed an open file.

@@ -1,7 +1,8 @@
 // swift-tools-version: 6.2
 import PackageDescription
 
-// Building blocks shared by the document apps: ViewMarkdown and TypstDocs.
+// Building blocks shared by the document apps: ViewMarkdown, TypstDocs and
+// CodeDocs.
 // Each product stands alone, so an app links only what it uses.
 let package = Package(
     name: "Swift-DocStudio",
@@ -9,6 +10,7 @@ let package = Package(
     products: [
         .library(name: "FontLibrary", targets: ["FontLibrary"]),
         .library(name: "DocumentExport", targets: ["DocumentExport"]),
+        .library(name: "ProjectFiles", targets: ["ProjectFiles"]),
     ],
     targets: [
         .target(
@@ -18,6 +20,8 @@ let package = Package(
         .testTarget(name: "FontLibraryTests", dependencies: ["FontLibrary"]),
         .target(name: "DocumentExport"),
         .testTarget(name: "DocumentExportTests", dependencies: ["DocumentExport"]),
+        .target(name: "ProjectFiles"),
+        .testTarget(name: "ProjectFilesTests", dependencies: ["ProjectFiles"]),
     ],
     swiftLanguageModes: [.v6]
 )
