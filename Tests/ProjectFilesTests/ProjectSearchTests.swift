@@ -22,9 +22,10 @@ private func read(_ path: String, in root: URL) throws -> String {
 struct ProjectSearchTests {
     @Test func plainTextIgnoresCaseByDefault() throws {
         let matcher = try ProjectSearchQuery("typst").matcher()
-        #expect(matcher.ranges(in: "Typst and typst, TYPST.") == [
-            NSRange(location: 0, length: 5), NSRange(location: 10, length: 5), NSRange(location: 17, length: 5),
-        ])
+        #expect(
+            matcher.ranges(in: "Typst and typst, TYPST.") == [
+                NSRange(location: 0, length: 5), NSRange(location: 10, length: 5), NSRange(location: 17, length: 5),
+            ])
         let exact = try ProjectSearchQuery("typst", isCaseSensitive: true).matcher()
         #expect(exact.ranges(in: "Typst and typst") == [NSRange(location: 10, length: 5)])
     }
@@ -38,9 +39,10 @@ struct ProjectSearchTests {
 
     @Test func wholeWordsSkipPartsOfWords() throws {
         let matcher = try ProjectSearchQuery("fig", matchesWholeWords: true).matcher()
-        #expect(matcher.ranges(in: "fig figure fig_1 fig. @fig äfig") == [
-            NSRange(location: 0, length: 3), NSRange(location: 17, length: 3), NSRange(location: 23, length: 3),
-        ])
+        #expect(
+            matcher.ranges(in: "fig figure fig_1 fig. @fig äfig") == [
+                NSRange(location: 0, length: 3), NSRange(location: 17, length: 3), NSRange(location: 23, length: 3),
+            ])
         // A query that starts or ends with punctuation still works.
         let label = try ProjectSearchQuery("<intro>", matchesWholeWords: true).matcher()
         #expect(label.ranges(in: "= Intro <intro>") == [NSRange(location: 8, length: 7)])

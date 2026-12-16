@@ -310,13 +310,16 @@ public enum ProjectSearch {
             // Count lines incrementally; ranges are in order.
             while position < range.location {
                 let unit = string.character(at: position)
-                if unit == 0x0A || (unit == 0x0D && (position + 1 >= string.length || string.character(at: position + 1) != 0x0A)) {
+                if unit == 0x0A
+                    || (unit == 0x0D && (position + 1 >= string.length || string.character(at: position + 1) != 0x0A))
+                {
                     line += 1
                 }
                 position += 1
             }
             let (preview, previewRange) = self.preview(of: range, in: string)
-            return ProjectSearchMatch(path: path, range: range, line: line, preview: preview, previewRange: previewRange)
+            return ProjectSearchMatch(
+                path: path, range: range, line: line, preview: preview, previewRange: previewRange)
         }
     }
 
@@ -415,7 +418,9 @@ public struct ProjectTextChanges: Hashable, Sendable {
                 continue
             }
             let result = matcher.replacing(in: text, with: template, only: ranges.map { $0[path] ?? [] })
-            if result.count > 0 { changes.append(Change(path: path, before: text, after: result.text, count: result.count)) }
+            if result.count > 0 {
+                changes.append(Change(path: path, before: text, after: result.text, count: result.count))
+            }
         }
         return ProjectTextChanges(changes)
     }
