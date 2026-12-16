@@ -25,10 +25,12 @@ public struct TypstThemeOptions: Sendable {
         self.generator = generator
     }
 
-    /// The fonts that come with Typst.
+    /// Fonts that every Typst has: the Typst CLI, typst.app and
+    /// Swift-Typst. Typst brings no sans-serif font, so sans-serif falls
+    /// back to Libertinus Serif too.
     public static let typstFallbacks: [GenericFontFamily: [String]] = [
         .serif: ["Libertinus Serif"],
-        .sansSerif: ["New Computer Modern"],
+        .sansSerif: ["Libertinus Serif"],
         .monospace: ["DejaVu Sans Mono"],
     ]
 }
