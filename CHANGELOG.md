@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 - `DocumentImport`: Word import. `DocxReader` reads a `.docx` into
   `ImportedDocument`, a neutral model of blocks and inline content: headings
