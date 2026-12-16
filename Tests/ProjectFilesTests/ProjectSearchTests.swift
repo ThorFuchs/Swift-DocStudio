@@ -150,6 +150,8 @@ struct ProjectSearchTests {
         let changes = try ProjectTextChanges.replacing(
             ProjectSearchQuery("old"), with: "new", inFiles: ["a.typ", "b.typ", "c.typ"], of: root)
         #expect(changes.paths == ["a.typ", "b.typ"])
+        #expect(changes.count == 3)
+        #expect(changes.inverse.count == 3)
         #expect(try changes.write(in: root).isEmpty)
         #expect(try read("a.typ", in: root) == "new new")
         #expect(try read("b.typ", in: root) == "new")

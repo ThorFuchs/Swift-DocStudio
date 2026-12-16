@@ -364,11 +364,14 @@ public struct ProjectTextChanges: Hashable, Sendable {
         public var before: String
         /// The text it gets.
         public var after: String
+        /// How many matches it replaces.
+        public var count: Int
 
-        public init(path: String, before: String, after: String) {
+        public init(path: String, before: String, after: String, count: Int = 1) {
             self.path = path
             self.before = before
             self.after = after
+            self.count = count
         }
     }
 
@@ -381,11 +384,17 @@ public struct ProjectTextChanges: Hashable, Sendable {
 
     /// The changes that undo these.
     public var inverse: ProjectTextChanges {
-        ProjectTextChanges(changes.map { Change(path: $0.path, before: $0.after, after: $0.before) })
+        ProjectTextChanges(changes.map { Change(path: $0.path, before: $0.after, after: $0.before, count: $0.count) })
     }
 
     /// The project paths of the files.
     public var paths: [String] { changes.map(\.path) }
+
+    /// How many matches they replace.
+    public var count: Int { changes.reduce(0) { $0 + $1.count } }
+
+    /// Whether nothing changes.
+    public var isEmpty: Bool { changes.isEmpty }
 
     /// The replacement of a query's matches in files on disk.
     /// - Parameters:
@@ -406,7 +415,7 @@ public struct ProjectTextChanges: Hashable, Sendable {
                 continue
             }
             let result = matcher.replacing(in: text, with: template, only: ranges.map { $0[path] ?? [] })
-            if result.count > 0 { changes.append(Change(path: path, before: text, after: result.text)) }
+            if result.count > 0 { changes.append(Change(path: path, before: text, after: result.text, count: result.count)) }
         }
         return ProjectTextChanges(changes)
     }
