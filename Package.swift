@@ -13,6 +13,7 @@ let package = Package(
         .library(name: "DocumentExport", targets: ["DocumentExport"]),
         .library(name: "ProjectFiles", targets: ["ProjectFiles"]),
         .library(name: "DocumentStyles", targets: ["DocumentStyles"]),
+        .library(name: "ProjectArchive", targets: ["ProjectArchive"]),
     ],
     targets: [
         .target(
@@ -27,6 +28,10 @@ let package = Package(
         .testTarget(name: "ProjectFilesTests", dependencies: ["ProjectFiles"]),
         .target(name: "DocumentStyles"),
         .testTarget(name: "DocumentStylesTests", dependencies: ["DocumentStyles"]),
+        // zlib ships with every Apple platform and Linux distribution.
+        .systemLibrary(name: "CZlib", providers: [.apt(["zlib1g-dev"])]),
+        .target(name: "ProjectArchive", dependencies: ["CZlib"]),
+        .testTarget(name: "ProjectArchiveTests", dependencies: ["ProjectArchive"]),
     ],
     swiftLanguageModes: [.v6]
 )
