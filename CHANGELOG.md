@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 - `DocumentStyles`: theme edits on `StyleTheme` (`rename`, `setSummary`,
   `setColor`, `setAlias`, `setFont`, `setScale`, `updateStyle`), each
