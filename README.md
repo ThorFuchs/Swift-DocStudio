@@ -13,6 +13,7 @@ links the system zlib.
 | `FontLibraryUI` | SwiftUI for the font library on Mac and iPad: families, Google Fonts, and a detail view with glyphs, metrics and license |
 | `DocumentExport` | Format-agnostic PDF post-processing: page selection, optimization, PNG/JPEG pages, Quartz filters |
 | `DocumentStyles` | Document themes: one model for every app, built-in themes, a theme library, and projectors to Typst and CSS |
+| `DocumentStylesUI` | SwiftUI theme editor on Mac and iPad: colors in light and dark, fonts, sizes and text styles, with a live preview |
 | `ProjectFiles` | Project folders: listing for a sidebar, external changes, file management (new, rename, move, import, Trash) and find and replace across files |
 | `ProjectArchive` | ZIP archives: a project folder as ZIP, and a ZIP (such as a typst.app download) as a new project folder |
 | `DocumentImport` | Reads Word (DOCX) and LaTeX documents into a neutral document model that each app writes in its own format |
@@ -188,6 +189,25 @@ families Typst can use as `availableFamilies`: a family that isn't available
 is left out of the module, so Typst doesn't warn about it, and is listed in
 `missingFamilies` for the app to offer a download. In Typst, lengths become
 points (a CSS pixel is 0.75 pt) and the line length is left to the page.
+
+### Editing themes
+
+`StyleTheme` has the edits a theme editor needs: `rename`, `setSummary`,
+`setColor(_:mode:hex:)`, `setAlias(_:to:)`, `setFont(_:family:fallback:)`,
+`setScale(_:value:unit:)` and `updateStyle(_:_:)`. Each keeps the theme
+valid or throws and changes nothing, and only personal themes can be
+edited. Editing a color that follows another one gives it that color's
+values first.
+
+`DocumentStylesUI` puts them in a SwiftUI editor with a sample page:
+
+```swift
+import DocumentStylesUI
+
+ThemeEditorView(theme: library.theme(id)!, families: fontFamilies) { edited in
+    try library.save(edited)
+}
+```
 
 ## ProjectArchive
 

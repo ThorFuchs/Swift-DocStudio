@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- `DocumentStyles`: theme edits on `StyleTheme` (`rename`, `setSummary`,
+  `setColor`, `setAlias`, `setFont`, `setScale`, `updateStyle`), each
+  keeping the theme valid or changing nothing, and `editableRoles`.
+- New product `DocumentStylesUI`: `ThemeEditorView`, a SwiftUI theme editor
+  for colors in light and dark, fonts, sizes and text styles, and
+  `ThemePreview`, a sample page in a theme.
+
 ## 0.6.0
 
 - `DocumentImport`: Word import. `DocxReader` reads a `.docx` into
