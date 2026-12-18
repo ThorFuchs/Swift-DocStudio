@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (0.8.0)
+## 0.8.0
 
 - `DocumentStyles` format 4: the roles of the semantic profile v2
   (`inline-code`, `strikethrough`, `thematic-break`, task items and
