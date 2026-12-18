@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.1
+
+### Fixed
+
+- CSS: the image role styles block images only (alone in a paragraph, in a figure, or directly in the scope). Inline images and formula images (`img.math`) keep their line box; vertical margins opened the line.
+- Default sizes follow the body size and its unit: headings h1 to h5, figure captions, footnotes, task markers and inline code are scaled from the body (34/25/21/14/16/15 px at a 17 px body), and h6 takes the body size. Themes with a rem body, such as the reader presets, now scale throughout. Themes with a 17 px body resolve as before; other px bodies get proportional defaults.
+
 ## 0.8.0
 
 - `DocumentStyles` format 4: the roles of the semantic profile v2

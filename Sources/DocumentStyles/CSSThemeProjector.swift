@@ -158,6 +158,12 @@ public enum CSSThemeProjector {
             default: ""
             }
         if role == .strikethrough { return "\(scope) del, \(scope) s" }
+        // Block images only: an image alone in its paragraph, in a figure or
+        // directly in the scope. Inline images and formula images keep the
+        // line box (vertical margins would open the line).
+        if role == .image {
+            return "\(scope) p > img:only-child:not(.math), \(scope) figure img:not(.math), \(scope) > img:not(.math)"
+        }
         return "\(scope) \(element)"
     }
 

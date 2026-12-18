@@ -274,6 +274,16 @@ public struct ResolvedTheme: Equatable, Sendable {
                 ResolvedFont(family: $0.family, generic: $0.generic)
             } ?? ResolvedFont(family: "Menlo", generic: .monospace)
 
+        // Default sizes follow the body size and its unit (17 px when the
+        // theme gives none): 34/25/21 px headings, 14 px captions with 17 px.
+        let bodySize =
+            try theme.style(for: .body)?.sizeRef.map { try length($0, kind: .typeSize) } ?? ThemeLength(17)
+        func relative(_ px: Double) -> ThemeLength {
+            let scaled = bodySize.value * px / 17
+            return ThemeLength(
+                bodySize.unit == .rem ? (scaled * 1000).rounded() / 1000 : (scaled * 2).rounded() / 2, bodySize.unit)
+        }
+
         var styles: [ResolvedRoleStyle] = []
         for role in DocumentStyleRole.allCases {
             let source = theme.style(for: role) ?? ThemeRoleStyle(role: role)
@@ -306,12 +316,13 @@ public struct ResolvedTheme: Equatable, Sendable {
                 style.size = try length(ref, kind: .typeSize)
             } else {
                 switch role {
-                case .body, .h6: style.size = ThemeLength(17)
-                case .h1: style.size = ThemeLength(34)
-                case .h2: style.size = ThemeLength(25)
-                case .h3, .h4, .h5: style.size = ThemeLength(21)
-                case .figureCaption, .footnote: style.size = ThemeLength(14)
-                case .checkedMarker, .uncheckedMarker: style.size = ThemeLength(16)
+                case .body: style.size = ThemeLength(17)
+                case .h6: style.size = bodySize
+                case .h1: style.size = relative(34)
+                case .h2: style.size = relative(25)
+                case .h3, .h4, .h5: style.size = relative(21)
+                case .figureCaption, .footnote: style.size = relative(14)
+                case .checkedMarker, .uncheckedMarker: style.size = relative(16)
                 default: break
                 }
             }
@@ -359,12 +370,7 @@ public struct ResolvedTheme: Equatable, Sendable {
             if role == .inlineCode && style.size == nil {
                 // Slightly smaller than the text around it, as monospaced
                 // faces look larger: 15 px with a 17 px body.
-                let body =
-                    try theme.style(for: .body)?.sizeRef.map { try length($0, kind: .typeSize) }
-                    ?? ThemeLength(17)
-                let scaled = body.value * 0.88
-                style.size = ThemeLength(
-                    body.unit == .rem ? (scaled * 1000).rounded() / 1000 : (scaled * 2).rounded() / 2, body.unit)
+                style.size = relative(17 * 0.88)
             }
             if allowed.contains(.surface), let ref = source.surfaceRef, let surface = surfaces[ref] {
                 let first = mode == .light ? surface.light : surface.dark

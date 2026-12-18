@@ -97,7 +97,7 @@ struct ThemeModelTests {
         #expect(light.style(for: .h1).size == ThemeLength(2, .rem))
         #expect(light.style(for: .h1).text.weight == .bold)
         #expect(light.style(for: .h1).layout.after == ThemeLength(0))
-        #expect(light.style(for: .h2).size == ThemeLength(25))
+        #expect(light.style(for: .h2).size == ThemeLength(23.5))  // 25 px at a 17 px body, here 16 px
         #expect(light.style(for: .link).foreground?.hex == "#0055AA")
         #expect(light.style(for: .link).text.decoration == .underline)
         #expect(light.style(for: .strong).text.weight == .bolder)
