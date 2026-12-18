@@ -210,7 +210,7 @@ struct Format4Tests {
         #expect(css.contains("main table { border-color: #CCCCCC; --theme-rule: #CCCCCC;"))
         #expect(css.contains("main del, main s { text-decoration-line: line-through; }"))
         #expect(
-            css.contains("main .task-list-item-checkbox:checked { accent-color: #111111; width: 16px; height: 16px; }"))
+            css.contains("main .task-list-item-checkbox:checked { accent-color: #111111; width: 15px; height: 15px; }"))
         #expect(css.contains("main figcaption {"))
         let dark = CSSThemeProjector.stylesheet(for: try ResolvedTheme(makeRichTheme()), mode: .dark)
         #expect(dark.contains("--theme-palette-1: #88BBFF;"))
@@ -304,4 +304,28 @@ struct Format4Tests {
     let module = TypstThemeProjector.module(for: system, options: TypstThemeOptions(availableFamilies: []))
     #expect(!module.source.contains("system-ui"))
     #expect(!module.missingFamilies.contains("system-ui"))
+}
+
+@Test func defaultSizesFollowTheBodySizeAndUnit() throws {
+    // The reader presets set the body in rem and leave h4 to h6, captions
+    // and task markers to the defaults.
+    let system = try ResolvedTheme(BuiltinThemes.readerPresets[0])
+    let light = system.light
+    #expect(light.style(for: .body).size == ThemeLength(1, .rem))
+    #expect(light.style(for: .h5).size == ThemeLength(1.235, .rem))
+    #expect(light.style(for: .h6).size == ThemeLength(1, .rem))
+    #expect(light.style(for: .figureCaption).size == ThemeLength(0.824, .rem))
+    #expect(light.style(for: .footnote).size == ThemeLength(0.824, .rem))
+    #expect(light.style(for: .checkedMarker).size == ThemeLength(0.941, .rem))
+    #expect(light.style(for: .inlineCode).size == ThemeLength(0.88, .rem))
+    // A 17 px body keeps the 0.8 sizes.
+    let petrol = try ResolvedTheme(#require(BuiltinThemes.all.first)).light
+    #expect(petrol.style(for: .figureCaption).size == ThemeLength(14))
+    #expect(petrol.style(for: .uncheckedMarker).size == ThemeLength(16))
+}
+
+@Test func imageRuleSelectsBlockImagesOnly() throws {
+    let css = CSSThemeProjector.stylesheet(for: try ResolvedTheme(BuiltinThemes.readerPresets[0]), mode: .light)
+    #expect(css.contains("main p > img:only-child:not(.math), main figure img:not(.math) {"))
+    #expect(!css.contains("main img {"))
 }
