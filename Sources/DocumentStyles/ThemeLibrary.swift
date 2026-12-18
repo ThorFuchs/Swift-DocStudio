@@ -43,6 +43,14 @@ public struct ThemeLibrary: Sendable {
         return try? StyleTheme.decode(Data(contentsOf: url(of: id)))
     }
 
+    /// The theme a document names, by ID or by name (ignoring case),
+    /// built-in or personal; `nil` if there is none or `name` is `nil`.
+    public func theme(named name: String?) -> StyleTheme? {
+        guard let name = name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
+        if let id = UUID(uuidString: name), let theme = theme(id) { return theme }
+        return allThemes().first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+    }
+
     /// Saves a personal theme as its next revision.
     /// - Returns: The saved theme.
     @discardableResult

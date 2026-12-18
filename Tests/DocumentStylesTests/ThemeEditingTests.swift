@@ -75,7 +75,8 @@ import Testing
         var theme = personal
         try theme.updateStyle(.h2) { $0.text = SemanticTextOverrides(weight: .bold, slant: .italic) }
         #expect(theme.style(for: .h2)?.text?.weight == .bold)
-        #expect(theme.formatVersion == StyleTheme.currentFormatVersion)
+        // Raised only as far as the style needs, so older apps still read it.
+        #expect(theme.formatVersion == 3)
         try theme.updateStyle(.h2) { $0.text = SemanticTextOverrides() }
         #expect(theme.style(for: .h2)?.text == nil)
 

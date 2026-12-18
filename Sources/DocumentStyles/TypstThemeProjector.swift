@@ -102,6 +102,8 @@ public enum TypstThemeProjector {
                 for (name, value) in colors(theme.mode(mode)) {
                     lines.append("    \(name): \(value),")
                 }
+                let palette = theme.mode(mode).palette.map(rgb)
+                lines.append("    palette: (\(palette.joined(separator: ", "))\(palette.count == 1 ? "," : "")),")
                 lines.append("  ),")
             }
             lines.append(")")
@@ -181,15 +183,89 @@ public enum TypstThemeProjector {
                         + "width: 100%, it)")
             }
 
-            // Table header: the first row.
+            // Inline code: text and a background box.
+            let inlineCode = light.style(for: .inlineCode)
+            var inlineCodeText = textArguments(inlineCode, role: .inlineCode)
+            if inlineCode.foreground != nil { inlineCodeText.append("fill: c.\(colorKey(.inlineCode))") }
+            if !inlineCodeText.isEmpty {
+                lines.append("  show raw.where(block: false): set text(\(inlineCodeText.joined(separator: ", ")))")
+            }
+            if inlineCode.surface != nil {
+                lines.append(
+                    "  show raw.where(block: false): it => box(fill: c.\(fillKey(.inlineCode)), "
+                        + "inset: (x: 2pt), outset: (y: 2pt), radius: 2pt, it)")
+            }
+            inline(.strikethrough, selector: "strike", light: light)
+
+            // Thematic breaks: the full-width lines Swift-MD writes.
+            let rule = light.style(for: .thematicBreak)
+            if rule.foreground != nil {
+                lines.append(
+                    "  show line.where(length: 100%): set line(stroke: 0.5pt + c.\(colorKey(.thematicBreak)))")
+            }
+
+            // Tables: rules, row backgrounds, header and body cells.
+            let tableStyle = light.style(for: .table)
             let header = light.style(for: .tableHeader)
-            var table = ["stroke: 0.5pt + c.rule"]
-            if header.surface != nil { table.append("fill: (_, y) => if y == 0 { c.\(fillKey(.tableHeader)) }") }
+            let headerRow = light.style(for: .tableHeaderRow)
+            let bodyRow = light.style(for: .tableBodyRow)
+            let lineKey = tableStyle.foreground != nil ? colorKey(.table) : "rule"
+            var table = ["stroke: 0.5pt + c.\(lineKey)"]
+            let headerFill: String? =
+                header.surface != nil
+                ? "c.\(fillKey(.tableHeader))" : headerRow.surface != nil ? "c.\(fillKey(.tableHeaderRow))" : nil
+            let bodyFill = bodyRow.surface != nil ? "c.\(fillKey(.tableBodyRow))" : nil
+            switch (headerFill, bodyFill) {
+            case (let head?, let body?): table.append("fill: (_, y) => if y == 0 { \(head) } else { \(body) }")
+            case (let head?, nil): table.append("fill: (_, y) => if y == 0 { \(head) }")
+            case (nil, let body?): table.append("fill: (_, y) => if y > 0 { \(body) }")
+            case (nil, nil): break
+            }
             lines.append("  set table(\(table.joined(separator: ", ")))")
+            var tableBlock: [String] = []
+            if let before = tableStyle.layout.before { tableBlock.append("above: \(pt(before))") }
+            if let after = tableStyle.layout.after { tableBlock.append("below: \(pt(after))") }
+            if !tableBlock.isEmpty {
+                lines.append("  show table: set block(\(tableBlock.joined(separator: ", ")))")
+            }
             var headerText = textArguments(header, role: .tableHeader)
             if header.text.weight == nil { headerText.append("weight: \"bold\"") }
             if header.foreground != nil { headerText.append("fill: c.\(colorKey(.tableHeader))") }
             lines.append("  show table.cell.where(y: 0): set text(\(headerText.joined(separator: ", ")))")
+            let cell = light.style(for: .tableBodyCell)
+            var cellText = textArguments(cell, role: .tableBodyCell)
+            if cell.foreground != nil { cellText.append("fill: c.\(colorKey(.tableBodyCell))") }
+            if !cellText.isEmpty {
+                lines.append(
+                    "  show table.cell: it => if it.y > 0 { set text(\(cellText.joined(separator: ", "))); it } "
+                        + "else { it }")
+            }
+
+            // Math: text of inline and display formulas.
+            for (role, block) in [(DocumentStyleRole.inlineMath, false), (.displayMath, true)] {
+                let style = light.style(for: role)
+                var text = textArguments(style, role: role)
+                if style.foreground != nil { text.append("fill: c.\(colorKey(role))") }
+                if !text.isEmpty {
+                    lines.append(
+                        "  show math.equation.where(block: \(block)): set text(\(text.joined(separator: ", ")))")
+                }
+            }
+            figures(light)
+
+            // Footnotes: the notes and the reference marks.
+            let footnote = light.style(for: .footnote)
+            var footnoteText = textArguments(footnote, role: .footnote)
+            if footnote.foreground != nil { footnoteText.append("fill: c.\(colorKey(.footnote))") }
+            if !footnoteText.isEmpty {
+                lines.append("  show footnote.entry: set text(\(footnoteText.joined(separator: ", ")))")
+            }
+            let reference = light.style(for: .footnoteReference)
+            var referenceText = textArguments(reference, role: .footnoteReference)
+            if reference.foreground != nil { referenceText.append("fill: c.\(colorKey(.footnoteReference))") }
+            if !referenceText.isEmpty {
+                lines.append("  show footnote: set text(\(referenceText.joined(separator: ", ")))")
+            }
 
             lists(light)
             lines.append("  body")
@@ -200,13 +276,49 @@ public enum TypstThemeProjector {
                 source: source, families: families, missingFamilies: missing, diagnostics: filtered + diagnostics)
         }
 
+        /// Figures: images (`figure` of kind `image`), and the figures of
+        /// kind `md-diagram` and `md-math` that a writer puts drawn
+        /// diagrams and formulas in. Spacing, background and captions.
+        mutating func figures(_ light: ResolvedThemeMode) {
+            for (role, kind) in [
+                (DocumentStyleRole.image, "image"), (.diagram, "\"md-diagram\""), (.displayMath, "\"md-math\""),
+            ] {
+                let style = light.style(for: role)
+                let selector = "figure.where(kind: \(kind))"
+                var block: [String] = []
+                if let before = style.layout.before { block.append("above: \(pt(before))") }
+                if let after = style.layout.after { block.append("below: \(pt(after))") }
+                if !block.isEmpty { lines.append("  show \(selector): set block(\(block.joined(separator: ", ")))") }
+                if let alignment = style.layout.alignment, alignment != .center {
+                    lines.append("  show \(selector): set align(\(alignment == .end ? "end" : "start"))")
+                }
+                if style.surface != nil {
+                    lines.append(
+                        "  show \(selector): it => block(fill: c.\(fillKey(role)), inset: 8pt, radius: 3pt, it)")
+                }
+            }
+            let caption = light.style(for: .figureCaption)
+            var text = textArguments(caption, role: .figureCaption)
+            if caption.foreground != nil { text.append("fill: c.\(colorKey(.figureCaption))") }
+            if !text.isEmpty { lines.append("  show figure.caption: set text(\(text.joined(separator: ", ")))") }
+            if let alignment = caption.layout.alignment, alignment != .center {
+                lines.append("  show figure.caption: set align(\(alignment == .end ? "end" : "start"))")
+            }
+        }
+
         /// Link, strong and emphasis: text and decoration.
         mutating func inline(_ role: DocumentStyleRole, selector: String, light: ResolvedThemeMode) {
             let style = light.style(for: role)
             var text = textArguments(style, role: role)
             if style.foreground != nil { text.append("fill: c.\(colorKey(role))") }
             if !text.isEmpty { lines.append("  show \(selector): set text(\(text.joined(separator: ", ")))") }
+            if role == .emphasis && style.text.slant == .normal {
+                lines.append("  show \(selector): it => text(style: \"normal\", it.body)")
+            }
             if style.text.decoration == .underline { lines.append("  show \(selector): underline") }
+            if style.text.decoration == .lineThrough && role != .strikethrough {
+                lines.append("  show \(selector): strike")
+            }
         }
 
         mutating func lists(_ light: ResolvedThemeMode) {
@@ -269,7 +381,9 @@ public enum TypstThemeProjector {
             if let weight = style.text.weight, !(role == .strong && weight == .bolder) {
                 result.append("weight: \(self.weight(weight))")
             }
-            if let slant = style.text.slant { result.append("style: \"\(slant.rawValue)\"") }
+            // `emph` toggles italic, so setting italic on it would turn it
+            // upright again; an upright emphasis is written by `inline`.
+            if let slant = style.text.slant, role != .emphasis { result.append("style: \"\(slant.rawValue)\"") }
             return result
         }
 

@@ -121,7 +121,7 @@ extension StyleTheme {
                 if let index { theme.styles.remove(at: index) }
                 return
             }
-            if next.requiresFormat3 { theme.formatVersion = StyleTheme.currentFormatVersion }
+            theme.formatVersion = max(theme.formatVersion, next.requiredFormatVersion)
             if let index {
                 theme.styles[index] = next
             } else {

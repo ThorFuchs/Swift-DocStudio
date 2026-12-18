@@ -59,12 +59,15 @@ public struct ResolvedRoleLayout: Equatable, Sendable {
     public var indent: ThemeLength?
     public var itemSpacing: ThemeLength?
     public var markerPosition: StyleMarkerPosition?
+    /// The widest the role may be, such as an image or a diagram.
+    public var measure: ThemeLength?
 
     public init(
         leading: Double? = nil, alignment: StyleAlignment? = nil, firstLineIndent: ThemeLength? = nil,
         before: ThemeLength? = nil, after: ThemeLength? = nil, indent: ThemeLength? = nil,
-        itemSpacing: ThemeLength? = nil, markerPosition: StyleMarkerPosition? = nil
+        itemSpacing: ThemeLength? = nil, markerPosition: StyleMarkerPosition? = nil, measure: ThemeLength? = nil
     ) {
+        self.measure = measure
         self.leading = leading
         self.alignment = alignment
         self.firstLineIndent = firstLineIndent
@@ -88,12 +91,15 @@ public struct ResolvedRoleStyle: Equatable, Sendable, Identifiable {
     public var text: SemanticTextOverrides
     public var layout: ResolvedRoleLayout
     public var marker: StyleMarkerKind?
+    /// The colors of data series, for roles that have them (diagrams).
+    public var palette: [ThemeColorValue]?
 
     public init(
         role: DocumentStyleRole, font: ResolvedFont? = nil, foreground: ThemeColorValue? = nil,
         size: ThemeLength? = nil, surface: ResolvedSurface? = nil, text: SemanticTextOverrides = .init(),
-        layout: ResolvedRoleLayout = .init(), marker: StyleMarkerKind? = nil
+        layout: ResolvedRoleLayout = .init(), marker: StyleMarkerKind? = nil, palette: [ThemeColorValue]? = nil
     ) {
+        self.palette = palette
         self.role = role
         self.font = font
         self.foreground = foreground
@@ -145,6 +151,10 @@ public struct ResolvedThemeMode: Equatable, Sendable {
     public let measure: ThemeLength
     /// The space between paragraphs.
     public let paragraphSpacing: ThemeLength
+    /// The colors of data series in charts and diagrams, in order: the
+    /// diagram role's palette, `palette/categorical`, or the accent
+    /// followed by a fixed color-blind-safe set.
+    public let palette: [ThemeColorValue]
     /// One style for each role, in the order of `DocumentStyleRole.allCases`.
     public let styles: [ResolvedRoleStyle]
 
@@ -159,6 +169,12 @@ public struct ResolvedTheme: Equatable, Sendable {
     public let id: UUID
     public let revision: Int
     public let name: String
+    /// A digest of everything that decides how the theme looks: the
+    /// validated theme with a document's changes. Equal identities resolve
+    /// to equal values, so renderers key their caches by it.
+    public let styleIdentity: String
+    /// The document's changes that were applied.
+    public let overrides: DocumentStyleOverrides
     public let light: ResolvedThemeMode
     public let dark: ResolvedThemeMode
     public let diagnostics: [ThemeDiagnostic]
@@ -168,9 +184,15 @@ public struct ResolvedTheme: Equatable, Sendable {
     /// Resolves a theme, filling in the defaults a role doesn't set: body
     /// 17 px, headings bold, links underlined in the accent color, code in a
     /// monospaced font, and so on.
-    public init(_ theme: StyleTheme) throws {
-        let theme = try theme.validated()
+    public init(_ theme: StyleTheme, overrides: DocumentStyleOverrides = .init()) throws {
+        let theme = try (overrides.changesNothing ? theme.validated() : theme.applying(overrides))
         var diagnostics: [ThemeDiagnostic] = []
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        var identity = Data("document-styles/\(StyleTheme.currentFormatVersion)\n".utf8)
+        identity.append(try encoder.encode(theme))
+        styleIdentity = SHA256Digest.hex(of: identity)
+        self.overrides = overrides
         id = theme.id
         revision = theme.revision
         name = theme.name
@@ -227,6 +249,24 @@ public struct ResolvedTheme: Equatable, Sendable {
             try (body?.layout?.leadingRef ?? conventional("scale/leading")).map(leading) ?? 1.5
         let bodyInk = try body?.foregroundRef.map(color) ?? ink
 
+        func palette(_ ref: String) throws -> [ThemeColorValue] {
+            guard let palette = theme.palette(ref) else { throw StyleThemeError.missingReference(ref) }
+            return try (mode == .light ? palette.light : palette.dark).map { hex in
+                guard let value = ThemeColorValue(hex: hex) else { throw StyleThemeError.invalidColor(hex) }
+                return value
+            }
+        }
+        let categorical: [ThemeColorValue] =
+            if let ref = theme.style(for: .diagram)?.paletteRef ?? theme.palette("palette/categorical")?.id {
+                try palette(ref)
+            } else {
+                [accent] + Self.fallbackPalette.compactMap(ThemeColorValue.init(hex:)).filter { $0 != accent }
+            }
+        let codeFont =
+            theme.style(for: .code)?.fontRef.flatMap(theme.font).map {
+                ResolvedFont(family: $0.family, generic: $0.generic)
+            } ?? ResolvedFont(family: "Menlo", generic: .monospace)
+
         var styles: [ResolvedRoleStyle] = []
         for role in DocumentStyleRole.allCases {
             let source = theme.style(for: role) ?? ThemeRoleStyle(role: role)
@@ -235,8 +275,8 @@ public struct ResolvedTheme: Equatable, Sendable {
 
             if allowed.contains(.font), let ref = source.fontRef, let font = theme.font(ref) {
                 style.font = ResolvedFont(family: font.family, generic: font.generic)
-            } else if role == .code {
-                style.font = ResolvedFont(family: "Menlo", generic: .monospace)
+            } else if role == .code || role == .inlineCode {
+                style.font = codeFont
             }
 
             if allowed.contains(.foreground), let ref = source.foregroundRef {
@@ -245,6 +285,14 @@ public struct ResolvedTheme: Equatable, Sendable {
                 style.foreground = accent
             } else if role == .paper {
                 style.foreground = paper
+            } else if role == .thematicBreak || role == .table {
+                style.foreground = rule
+            } else if [.figureCaption, .rendererDiagnostic, .unsupportedContent].contains(role) {
+                style.foreground = muted
+            } else if role == .checkedMarker {
+                style.foreground = accent
+            } else if let kind = role.alertKind, let colors = Self.alertColors[kind] {
+                style.foreground = ThemeColorValue(hex: mode == .light ? colors.0 : colors.1)
             }
 
             if allowed.contains(.size), let ref = source.sizeRef {
@@ -255,6 +303,7 @@ public struct ResolvedTheme: Equatable, Sendable {
                 case .h1: style.size = ThemeLength(34)
                 case .h2: style.size = ThemeLength(25)
                 case .h3, .h4, .h5: style.size = ThemeLength(21)
+                case .figureCaption, .footnote: style.size = ThemeLength(14)
                 default: break
                 }
             }
@@ -267,6 +316,7 @@ public struct ResolvedTheme: Equatable, Sendable {
             if role == .emphasis && text.slant == nil { text.slant = .italic }
             if role.isHeading && text.weight == nil { text.weight = .bold }
             if role == .link && text.decoration == nil { text.decoration = .underline }
+            if role == .strikethrough && text.decoration == nil { text.decoration = .lineThrough }
             style.text = text
             let plainStrong =
                 role == .strong && text.weight == .normal && text.slant != .italic && text.decoration != .underline
@@ -282,15 +332,20 @@ public struct ResolvedTheme: Equatable, Sendable {
             }
 
             let bindings = source.layout ?? .init()
+            // Figures, rules and tables stand apart like paragraphs.
+            let spaced = role.isFigure || role == .thematicBreak || role == .table || role.isAlert
             style.layout = ResolvedRoleLayout(
                 leading: role == .body ? bodyLeading : try bindings.leadingRef.map(leading),
-                alignment: bindings.alignment,
+                alignment: bindings.alignment
+                    ?? (role.isFigure || role == .figureCaption ? .center : nil),
                 firstLineIndent: try spacing(bindings.firstLineIndent),
-                before: try spacing(bindings.before),
-                after: try spacing(bindings.after) ?? (role == .paragraph ? paragraphSpacing : nil),
+                before: try spacing(bindings.before) ?? (spaced ? paragraphSpacing : nil),
+                after: try spacing(bindings.after) ?? (role == .paragraph || spaced ? paragraphSpacing : nil),
                 indent: try spacing(bindings.indent) ?? (role.isList ? ThemeLength(24) : nil),
                 itemSpacing: try spacing(bindings.itemSpacing) ?? (role == .listItem ? ThemeLength(4) : nil),
-                markerPosition: bindings.markerPosition ?? (role.isList ? .outside : nil))
+                markerPosition: bindings.markerPosition ?? (role.isList ? .outside : nil),
+                measure: role == .body ? nil : try bindings.measureRef.map { try length($0, kind: .measure) })
+            if role == .diagram { style.palette = categorical }
 
             if allowed.contains(.surface), let ref = source.surfaceRef, let surface = surfaces[ref] {
                 let first = mode == .light ? surface.light : surface.dark
@@ -324,6 +379,17 @@ public struct ResolvedTheme: Equatable, Sendable {
         }
         return ResolvedThemeMode(
             mode: mode, paper: paper, ink: ink, accent: accent, muted: muted, rule: rule, code: code,
-            leading: bodyLeading, measure: measure, paragraphSpacing: paragraphSpacing, styles: styles)
+            leading: bodyLeading, measure: measure, paragraphSpacing: paragraphSpacing, palette: categorical,
+            styles: styles)
     }
+
+    /// GitHub's alert colors, light and dark, for themes that set none.
+    static let alertColors: [String: (String, String)] = [
+        "note": ("#0969DA", "#4493F8"), "tip": ("#1A7F37", "#3FB950"), "important": ("#8250DF", "#AB7DF8"),
+        "warning": ("#9A6700", "#D29922"), "caution": ("#D1242F", "#F85149"),
+    ]
+
+    /// Okabe and Ito's eight colors without black, which stay apart for
+    /// most kinds of color blindness.
+    static let fallbackPalette = ["#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2", "#D55E00", "#CC79A7"]
 }
