@@ -17,6 +17,15 @@
 - `ResolvedTheme.styleIdentity`, a digest of the effective theme for cache
   keys, and `ResolvedThemeMode.palette`.
 - `CSSThemeProjector` and `TypstThemeProjector` style the new roles.
+- `BuiltinThemes.readerPresets`: MarkDocs' Reader presets System,
+  Editorial, Technical and Compact as themes; `BuiltinThemes.theme(_:)` and
+  `ThemeLibrary.theme(named:)` find them.
+- `ResolvedFont.systemFamily` (`system-ui`): the platform's interface font,
+  written as `system-ui` in CSS and replaced by the generic fallbacks in
+  Typst.
+- Profile defaults that match SwiftUI-MD's native renderer: inline code in
+  the code font at 0.88 of the body size on the code color, task markers
+  in body ink on paper, tables without space above.
 
 ## 0.7.0
 

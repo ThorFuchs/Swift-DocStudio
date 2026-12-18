@@ -175,6 +175,7 @@ public enum CSSThemeProjector {
     }
 
     static func family(_ font: ResolvedFont) -> String {
+        if font.isSystem { return "system-ui, -apple-system, BlinkMacSystemFont, \(font.generic.rawValue)" }
         let name = font.family.replacingOccurrences(of: "'", with: "")
         return "'\(name)', \(font.generic.rawValue)"
     }

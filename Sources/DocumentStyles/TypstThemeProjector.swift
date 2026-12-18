@@ -391,7 +391,9 @@ public enum TypstThemeProjector {
         /// array.
         mutating func fontList(_ font: ResolvedFont, role: DocumentStyleRole) -> String {
             var names: [String] = []
-            if isAvailable(font.family) {
+            if font.isSystem {
+                // Typst has no interface font: the generic fallbacks stand in.
+            } else if isAvailable(font.family) {
                 names.append(font.family)
             } else {
                 if !missing.contains(font.family) { missing.append(font.family) }

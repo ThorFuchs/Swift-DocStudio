@@ -48,7 +48,9 @@ public struct ThemeLibrary: Sendable {
     public func theme(named name: String?) -> StyleTheme? {
         guard let name = name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
         if let id = UUID(uuidString: name), let theme = theme(id) { return theme }
-        return allThemes().first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+        return (allThemes() + BuiltinThemes.readerPresets).first {
+            $0.name.caseInsensitiveCompare(name) == .orderedSame
+        }
     }
 
     /// Saves a personal theme as its next revision.

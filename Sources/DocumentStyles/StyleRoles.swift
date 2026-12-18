@@ -132,7 +132,8 @@ public enum DocumentStyleRole: String, CaseIterable, Codable, Sendable, Identifi
     /// Whether the role can have a background.
     public var permitsSurface: Bool {
         switch self {
-        case .quote, .code, .tableHeader, .inlineCode, .table, .tableHeaderRow, .tableBodyRow, .tableBodyCell,
+        case .quote, .code, .tableHeader, .inlineCode, .checkedMarker, .uncheckedMarker, .table, .tableHeaderRow,
+            .tableBodyRow, .tableBodyCell,
             .image, .displayMath, .diagram, .rendererDiagnostic, .unsupportedContent:
             true
         default: false
@@ -174,7 +175,8 @@ public enum DocumentStyleRole: String, CaseIterable, Codable, Sendable, Identifi
         case .strikethrough: return [.foreground, .decoration]
         case .thematicBreak: return [.foreground, .before, .after]
         case .taskListItem: return [.font, .foreground, .size, .weight, .slant, .alignment, .leading, .itemSpacing]
-        case .checkedMarker, .uncheckedMarker: return [.foreground, .size]
+        // The foreground draws the check, the surface fills the box.
+        case .checkedMarker, .uncheckedMarker: return [.foreground, .size, .surface]
         // A table's foreground is the color of its rules.
         case .table: return [.foreground, .surface, .before, .after]
         case .tableHeaderRow, .tableBodyRow: return [.surface]

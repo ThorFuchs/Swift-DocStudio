@@ -106,7 +106,9 @@ struct Format4Tests {
         #expect(light.style(for: .table).foreground == light.rule)
         #expect(light.style(for: .strikethrough).text.decoration == .lineThrough)
         #expect(light.style(for: .figureCaption).foreground == light.muted)
-        #expect(light.style(for: .checkedMarker).foreground == light.accent)
+        #expect(light.style(for: .checkedMarker).foreground == light.ink)
+        #expect(light.style(for: .uncheckedMarker).surface == .solid(light.paper))
+        #expect(light.style(for: .table).layout.before == ThemeLength(0))
 
         let math = light.style(for: .displayMath)
         #expect(math.font?.family == "STIX Two Math")
@@ -120,6 +122,14 @@ struct Format4Tests {
         #expect(diagram.layout.after == light.paragraphSpacing)
         #expect(diagram.palette?.map(\.hex) == ["#0055AA", "#AA5500", "#00AA55"])
         #expect(resolved.dark.palette.map(\.hex) == ["#88BBFF", "#FFBB88", "#88FFBB"])
+    }
+
+    @Test func inlineCodeFollowsTheBodyByDefault() throws {
+        let petrol = try ResolvedTheme(#require(BuiltinThemes.all.first))
+        let inline = petrol.light.style(for: .inlineCode)
+        #expect(inline.size == ThemeLength(15))
+        #expect(inline.surface == .solid(petrol.light.code))
+        #expect(inline.font == petrol.light.style(for: .code).font)
     }
 
     @Test func themesWithoutPaletteGetTheAccentFirst() throws {
@@ -199,7 +209,8 @@ struct Format4Tests {
         #expect(css.contains("main hr { border-color: #CCCCCC;"))
         #expect(css.contains("main table { border-color: #CCCCCC; --theme-rule: #CCCCCC;"))
         #expect(css.contains("main del, main s { text-decoration-line: line-through; }"))
-        #expect(css.contains("main .task-list-item-checkbox:checked { accent-color: #0055AA; }"))
+        #expect(
+            css.contains("main .task-list-item-checkbox:checked { accent-color: #111111; width: 16px; height: 16px; }"))
         #expect(css.contains("main figcaption {"))
         let dark = CSSThemeProjector.stylesheet(for: try ResolvedTheme(makeRichTheme()), mode: .dark)
         #expect(dark.contains("--theme-palette-1: #88BBFF;"))
@@ -268,4 +279,29 @@ struct Format4Tests {
         #expect(library.theme(named: nil) == nil)
         #expect(library.theme(named: "Nope") == nil)
     }
+}
+
+@Test func readerPresetsResolveAndProjectInBothModes() throws {
+    #expect(BuiltinThemes.readerPresets.map(\.name) == ["System", "Editorial", "Technical", "Compact"])
+    for theme in BuiltinThemes.readerPresets {
+        #expect(theme.isBuiltin)
+        #expect(BuiltinThemes.theme(theme.id) == theme)
+        let resolved = try ResolvedTheme(theme)
+        for mode in [ThemeMode.light, .dark] {
+            #expect(!CSSThemeProjector.stylesheet(for: resolved, mode: mode).isEmpty)
+        }
+    }
+    let editorial = try ResolvedTheme(BuiltinThemes.readerPresets[1])
+    #expect(CSSThemeProjector.stylesheet(for: editorial, mode: .light).contains("#FAF7F0"))
+    #expect(CSSThemeProjector.stylesheet(for: editorial, mode: .dark).contains("#262524"))
+}
+
+@Test func systemFontIsTheInterfaceFontInCSSAndFallsBackInTypst() throws {
+    let system = try ResolvedTheme(BuiltinThemes.readerPresets[0])
+    #expect(system.light.style(for: .body).font?.isSystem == true)
+    let css = CSSThemeProjector.stylesheet(for: system, mode: .light)
+    #expect(css.contains("font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;"))
+    let module = TypstThemeProjector.module(for: system, options: TypstThemeOptions(availableFamilies: []))
+    #expect(!module.source.contains("system-ui"))
+    #expect(!module.missingFamilies.contains("system-ui"))
 }

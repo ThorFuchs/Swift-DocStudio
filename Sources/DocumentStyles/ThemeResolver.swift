@@ -32,8 +32,15 @@ public struct ThemeLength: Equatable, Sendable {
 
 /// A font family with the generic family that stands in for it.
 public struct ResolvedFont: Equatable, Sendable {
+    /// The family name that stands for the platform's own interface font
+    /// (San Francisco on Apple platforms), as in CSS.
+    public static let systemFamily = "system-ui"
+
     public let family: String
     public let generic: GenericFontFamily
+
+    /// Whether the family is the platform's interface font.
+    public var isSystem: Bool { family == Self.systemFamily }
 
     public init(family: String, generic: GenericFontFamily) {
         self.family = family
@@ -289,8 +296,8 @@ public struct ResolvedTheme: Equatable, Sendable {
                 style.foreground = rule
             } else if [.figureCaption, .rendererDiagnostic, .unsupportedContent].contains(role) {
                 style.foreground = muted
-            } else if role == .checkedMarker {
-                style.foreground = accent
+            } else if role.isTaskMarker {
+                style.foreground = bodyInk
             } else if let kind = role.alertKind, let colors = Self.alertColors[kind] {
                 style.foreground = ThemeColorValue(hex: mode == .light ? colors.0 : colors.1)
             }
@@ -304,6 +311,7 @@ public struct ResolvedTheme: Equatable, Sendable {
                 case .h2: style.size = ThemeLength(25)
                 case .h3, .h4, .h5: style.size = ThemeLength(21)
                 case .figureCaption, .footnote: style.size = ThemeLength(14)
+                case .checkedMarker, .uncheckedMarker: style.size = ThemeLength(16)
                 default: break
                 }
             }
@@ -339,7 +347,8 @@ public struct ResolvedTheme: Equatable, Sendable {
                 alignment: bindings.alignment
                     ?? (role.isFigure || role == .figureCaption ? .center : nil),
                 firstLineIndent: try spacing(bindings.firstLineIndent),
-                before: try spacing(bindings.before) ?? (spaced ? paragraphSpacing : nil),
+                before: try spacing(bindings.before)
+                    ?? (role == .table ? ThemeLength(0) : spaced ? paragraphSpacing : nil),
                 after: try spacing(bindings.after) ?? (role == .paragraph || spaced ? paragraphSpacing : nil),
                 indent: try spacing(bindings.indent) ?? (role.isList ? ThemeLength(24) : nil),
                 itemSpacing: try spacing(bindings.itemSpacing) ?? (role == .listItem ? ThemeLength(4) : nil),
@@ -347,6 +356,16 @@ public struct ResolvedTheme: Equatable, Sendable {
                 measure: role == .body ? nil : try bindings.measureRef.map { try length($0, kind: .measure) })
             if role == .diagram { style.palette = categorical }
 
+            if role == .inlineCode && style.size == nil {
+                // Slightly smaller than the text around it, as monospaced
+                // faces look larger: 15 px with a 17 px body.
+                let body =
+                    try theme.style(for: .body)?.sizeRef.map { try length($0, kind: .typeSize) }
+                    ?? ThemeLength(17)
+                let scaled = body.value * 0.88
+                style.size = ThemeLength(
+                    body.unit == .rem ? (scaled * 1000).rounded() / 1000 : (scaled * 2).rounded() / 2, body.unit)
+            }
             if allowed.contains(.surface), let ref = source.surfaceRef, let surface = surfaces[ref] {
                 let first = mode == .light ? surface.light : surface.dark
                 let second = mode == .light ? surface.lightSecondary : surface.darkSecondary
@@ -354,6 +373,10 @@ public struct ResolvedTheme: Equatable, Sendable {
                     throw StyleThemeError.invalidResource(ref)
                 }
                 style.surface = a == b ? .solid(a) : .linear(a, b, degrees: 0)
+            } else if role == .inlineCode {
+                style.surface = .solid(code)
+            } else if role.isTaskMarker {
+                style.surface = .solid(paper)
             }
 
             // Check the contrast where the background is known: the role's

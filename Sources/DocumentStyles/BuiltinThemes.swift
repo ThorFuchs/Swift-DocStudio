@@ -33,7 +33,8 @@ public enum BuiltinThemes {
     ]
 
     /// The built-in theme with an ID.
-    public static func theme(_ id: UUID) -> StyleTheme? { all.first { $0.id == id } }
+    /// Theme Studio's themes and the Reader presets.
+    public static func theme(_ id: UUID) -> StyleTheme? { (all + readerPresets).first { $0.id == id } }
 
     private static func make(
         _ uuid: String, _ name: String, _ summary: String, accent: String, paper: String, ink: String, dark: String,
