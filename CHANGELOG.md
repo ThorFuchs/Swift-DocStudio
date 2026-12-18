@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.8.0
+
+- `DocumentStyles` format 4: the roles of the semantic profile v2
+  (`inline-code`, `strikethrough`, `thematic-break`, task items and
+  markers, table container, rows and body cells, `image`,
+  `figure.caption`, `math.inline`, `math.display`, `diagram`, footnotes,
+  diagnostics), `ThemePalette` resources with `paletteRef` on the diagram
+  role, the `line-through` decoration and `measure` on figures. Themes are
+  written in the oldest format that holds them; edits raise the format
+  only as far as needed. `DocumentStyleRole` has new cases: exhaustive
+  switches over it need a `default`.
+- `DocumentStyleOverrides`: a document's theme choice and changes to its
+  colors, fonts, scales and roles; `StyleTheme.applying(_:)` and
+  `ResolvedTheme(_:overrides:)`.
+- `ResolvedTheme.styleIdentity`, a digest of the effective theme for cache
+  keys, and `ResolvedThemeMode.palette`.
+- `CSSThemeProjector` and `TypstThemeProjector` style the new roles.
+- `BuiltinThemes.readerPresets`: MarkDocs' Reader presets System,
+  Editorial, Technical and Compact as themes; `BuiltinThemes.theme(_:)` and
+  `ThemeLibrary.theme(named:)` find them.
+- `ResolvedFont.systemFamily` (`system-ui`): the platform's interface font,
+  written as `system-ui` in CSS and replaced by the generic fallbacks in
+  Typst.
+- Profile defaults that match SwiftUI-MD's native renderer: inline code in
+  the code font at 0.88 of the body size on the code color, task markers
+  in body ink on paper, tables without space above.
+
 ## 0.7.0
 
 - `DocumentStyles`: theme edits on `StyleTheme` (`rename`, `setSummary`,

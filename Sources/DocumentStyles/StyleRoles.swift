@@ -28,6 +28,33 @@ public enum DocumentStyleRole: String, CaseIterable, Codable, Sendable, Identifi
     case unorderedMarker = "list.marker.unordered"
     case orderedMarker = "list.marker.ordered"
 
+    // Format 4: the roles of the semantic profile v2 that SwiftUI-MD uses,
+    // so every view styles the same parts with the same IDs.
+    case strikethrough = "strikethrough"
+    case inlineCode = "inline-code"
+    case thematicBreak = "thematic-break"
+    case taskListItem = "list.task-item"
+    case checkedMarker = "list.marker.checked"
+    case uncheckedMarker = "list.marker.unchecked"
+    case table = "table"
+    case tableHeaderRow = "table.header-row"
+    case tableBodyRow = "table.body-row"
+    case tableBodyCell = "table.body-cell"
+    case image = "image"
+    case figureCaption = "figure.caption"
+    case inlineMath = "math.inline"
+    case displayMath = "math.display"
+    case diagram = "diagram"
+    case footnote = "footnote"
+    case footnoteReference = "footnote.reference"
+    case rendererDiagnostic = "renderer-diagnostic"
+    case unsupportedContent = "unsupported-content-placeholder"
+    case alertNote = "alert.note"
+    case alertTip = "alert.tip"
+    case alertImportant = "alert.important"
+    case alertWarning = "alert.warning"
+    case alertCaution = "alert.caution"
+
     public var id: String { rawValue }
 
     /// The English name of the role.
@@ -53,8 +80,41 @@ public enum DocumentStyleRole: String, CaseIterable, Codable, Sendable, Identifi
         case .listItem: "List Item"
         case .unorderedMarker: "Unordered List Marker"
         case .orderedMarker: "Ordered List Marker"
+        case .strikethrough: "Strikethrough"
+        case .inlineCode: "Inline Code"
+        case .thematicBreak: "Thematic Break"
+        case .taskListItem: "Task List Item"
+        case .checkedMarker: "Checked Task Marker"
+        case .uncheckedMarker: "Unchecked Task Marker"
+        case .table: "Table"
+        case .tableHeaderRow: "Table Header Row"
+        case .tableBodyRow: "Table Body Row"
+        case .tableBodyCell: "Table Body Cell"
+        case .image: "Image"
+        case .figureCaption: "Figure Caption"
+        case .inlineMath: "Inline Math"
+        case .displayMath: "Display Math"
+        case .diagram: "Diagram"
+        case .footnote: "Footnote"
+        case .footnoteReference: "Footnote Reference"
+        case .rendererDiagnostic: "Renderer Diagnostic"
+        case .unsupportedContent: "Unsupported Content"
+        case .alertNote: "Note Alert"
+        case .alertTip: "Tip Alert"
+        case .alertImportant: "Important Alert"
+        case .alertWarning: "Warning Alert"
+        case .alertCaution: "Caution Alert"
         }
     }
+
+    /// Roles that came with format version 4.
+    public var requiresFormat4: Bool {
+        Self.allCases.firstIndex(of: self)! >= Self.allCases.firstIndex(of: .strikethrough)!
+    }
+
+    /// Rich content that stands as a block of its own: display math,
+    /// diagrams and images. Engines draw it; the theme places and colors it.
+    public var isFigure: Bool { self == .displayMath || self == .diagram || self == .image }
 
     /// Roles that came with format version 3.
     public var requiresFormat3: Bool {
@@ -62,16 +122,34 @@ public enum DocumentStyleRole: String, CaseIterable, Codable, Sendable, Identifi
         case .paragraph, .strong, .emphasis, .unorderedList, .orderedList, .listItem, .unorderedMarker,
             .orderedMarker:
             true
-        default: false
+        default: requiresFormat4
         }
     }
 
+    /// The oldest format version that has the role.
+    public var formatVersion: Int { requiresFormat4 ? 4 : requiresFormat3 ? 3 : 1 }
+
     /// Whether the role can have a background.
-    public var permitsSurface: Bool { self == .quote || self == .code || self == .tableHeader }
+    public var permitsSurface: Bool {
+        switch self {
+        case .quote, .code, .tableHeader, .inlineCode, .checkedMarker, .uncheckedMarker, .table, .tableHeaderRow,
+            .tableBodyRow, .tableBodyCell,
+            .image, .displayMath, .diagram, .rendererDiagnostic, .unsupportedContent:
+            true
+        default: false
+        }
+    }
     /// Whether the role is a heading.
     public var isHeading: Bool { headingLevel != nil }
+    /// Whether the role is a GitHub alert (note, tip, important, warning,
+    /// caution). Its foreground colors the bar and the title.
+    public var isAlert: Bool { rawValue.hasPrefix("alert.") }
+    /// The kind of an alert, as Markdown writes it: `note`, `tip`, …
+    public var alertKind: String? { isAlert ? String(rawValue.dropFirst("alert.".count)) : nil }
     /// Whether the role is a list marker.
     public var isMarker: Bool { self == .unorderedMarker || self == .orderedMarker }
+    /// Whether the role is the marker of a task item.
+    public var isTaskMarker: Bool { self == .checkedMarker || self == .uncheckedMarker }
     /// Whether the role is a list.
     public var isList: Bool { self == .unorderedList || self == .orderedList }
 
@@ -93,6 +171,32 @@ public enum DocumentStyleRole: String, CaseIterable, Codable, Sendable, Identifi
         if self == .paper { return [.foreground] }
         if isList { return [.indent, .before, .after, .markerPosition] }
         if isMarker { return [.font, .foreground, .size, .weight, .markerKind] }
+        switch self {
+        case .strikethrough: return [.foreground, .decoration]
+        case .thematicBreak: return [.foreground, .before, .after]
+        case .taskListItem: return [.font, .foreground, .size, .weight, .slant, .alignment, .leading, .itemSpacing]
+        // The foreground draws the check, the surface fills the box.
+        case .checkedMarker, .uncheckedMarker: return [.foreground, .size, .surface]
+        // A table's foreground is the color of its rules.
+        case .table: return [.foreground, .surface, .before, .after]
+        case .tableHeaderRow, .tableBodyRow: return [.surface]
+        case .tableBodyCell: return [.font, .foreground, .size, .weight, .slant, .alignment, .surface]
+        case .image: return [.surface, .alignment, .measure, .before, .after]
+        case .displayMath: return [.font, .foreground, .size, .surface, .alignment, .before, .after]
+        // A diagram's font and foreground are those of its labels; the
+        // palette colors its data series.
+        case .diagram:
+            return [.font, .foreground, .size, .surface, .alignment, .measure, .before, .after, .palette]
+        case .inlineMath: return [.font, .foreground, .size]
+        case .inlineCode: return [.font, .foreground, .size, .weight, .surface]
+        case .figureCaption: return [.font, .foreground, .size, .weight, .slant, .alignment, .before, .after]
+        case .footnote: return [.font, .foreground, .size, .leading, .before, .after]
+        case .footnoteReference: return [.foreground, .size, .weight]
+        case .rendererDiagnostic, .unsupportedContent: return [.font, .foreground, .size, .surface]
+        case .alertNote, .alertTip, .alertImportant, .alertWarning, .alertCaution:
+            return [.font, .foreground, .size, .surface, .before, .after]
+        default: break
+        }
         var result: Set<DocumentStyleProperty> = [.font, .foreground, .size, .weight, .slant]
         if self == .body { result.formUnion([.leading, .measure]) }
         if self == .paragraph { result.formUnion([.alignment, .firstLineIndent, .before, .after, .leading]) }
@@ -109,6 +213,8 @@ public enum DocumentStyleProperty: String, CaseIterable, Codable, Hashable, Send
     case font, foreground, size, surface, weight, slant, decoration
     case leading, measure, alignment, firstLineIndent, before, after
     case indent, itemSpacing, markerPosition, markerKind
+    /// The colors of data series, such as in a chart (format 4).
+    case palette
 }
 
 /// A font weight.
@@ -124,6 +230,8 @@ public enum StyleFontSlant: String, CaseIterable, Codable, Sendable {
 /// A text decoration.
 public enum StyleTextDecoration: String, CaseIterable, Codable, Sendable {
     case none, underline
+    /// A line through the text (format 4).
+    case lineThrough = "line-through"
 }
 
 /// The alignment of lines in a block.

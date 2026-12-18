@@ -190,6 +190,38 @@ is left out of the module, so Typst doesn't warn about it, and is listed in
 `missingFamilies` for the app to offer a download. In Typst, lengths become
 points (a CSS pixel is 0.75 pt) and the line length is left to the page.
 
+### Rich content and document styles (format 4)
+
+Format 4 adds the roles every view of a document needs beyond text, with
+the same IDs as SwiftUI-MD's semantic style contract: `inline-code`,
+`strikethrough`, `thematic-break`, task items and their markers, `table`
+with its rows and body cells, `image`, `figure.caption`, `math.inline`,
+`math.display`, `diagram`, `footnote`, `footnote.reference`,
+`renderer-diagnostic` and `unsupported-content-placeholder`. A theme can
+name a math font for the math roles and a `ThemePalette` for the colors of
+a diagram's data series; without one, diagrams get the accent followed by
+a fixed color-blind-safe set (`ResolvedThemeMode.palette`). A theme is
+written in the oldest format that holds it, so themes without these parts
+stay readable by older apps.
+
+A document can choose a theme and change it, for example in its front
+matter. `DocumentStyleOverrides` names only resources and roles of the
+model; there is no way to pass CSS or Typst:
+
+```swift
+let overrides = try JSONDecoder().decode(DocumentStyleOverrides.self, from: frontMatterJSON)
+let theme = library.theme(named: overrides.theme) ?? appTheme   // finding the theme is up to the app
+let resolved = try ResolvedTheme(theme, overrides: overrides)
+resolved.styleIdentity   // SHA-256 of the effective theme: key every cache by it
+```
+
+Every view gets its values from the same `ResolvedTheme`:
+`CSSThemeProjector` (`.math.display`, `.diagram`, `figcaption`,
+`--theme-palette-N`, …), `TypstThemeProjector` (inline `raw`, `strike`,
+full-width `line`, tables, `math.equation`, `figure` of kind `image`,
+`"md-diagram"` and `"md-math"`, footnotes, and a `palette` array in
+`theme-colors`), and native renderers through their own projection.
+
 ### Editing themes
 
 `StyleTheme` has the edits a theme editor needs: `rename`, `setSummary`,

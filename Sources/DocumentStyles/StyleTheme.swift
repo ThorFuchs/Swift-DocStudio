@@ -136,6 +136,25 @@ public struct ThemeSurface: Codable, Equatable, Sendable, Identifiable {
     }
 }
 
+/// An ordered list of colors for each mode, such as the colors of the data
+/// series in a chart (format 4). The first color is used first.
+public struct ThemePalette: Codable, Equatable, Sendable, Identifiable {
+    /// A stable ID such as `palette/categorical`.
+    public var id: String
+    public var label: String
+    /// `#RRGGBB` colors, 2 to 16.
+    public var light: [String]
+    /// `#RRGGBB` colors, as many as `light`.
+    public var dark: [String]
+
+    public init(id: String, label: String, light: [String], dark: [String]) {
+        self.id = id
+        self.label = label
+        self.light = light
+        self.dark = dark
+    }
+}
+
 /// What a scale step measures.
 public enum ThemeScaleKind: String, CaseIterable, Codable, Identifiable, Sendable {
     case typeSize = "Type Size"
@@ -199,14 +218,17 @@ public struct ThemeRoleStyle: Codable, Equatable, Sendable, Identifiable {
     public var text: SemanticTextOverrides?
     public var layout: SemanticLayoutBindings?
     public var marker: StyleMarkerKind?
+    /// The palette of the role's data series (format 4).
+    public var paletteRef: String?
 
     public var id: String { role.rawValue }
 
     public init(
         role: DocumentStyleRole, fontRef: String? = nil, foregroundRef: String? = nil, sizeRef: String? = nil,
         surfaceRef: String? = nil, text: SemanticTextOverrides? = nil, layout: SemanticLayoutBindings? = nil,
-        marker: StyleMarkerKind? = nil
+        marker: StyleMarkerKind? = nil, paletteRef: String? = nil
     ) {
+        self.paletteRef = paletteRef
         self.role = role
         self.fontRef = fontRef
         self.foregroundRef = foregroundRef
@@ -218,7 +240,13 @@ public struct ThemeRoleStyle: Codable, Equatable, Sendable, Identifiable {
     }
 
     /// Whether the style needs format version 3.
-    public var requiresFormat3: Bool { role.requiresFormat3 || text != nil || layout != nil || marker != nil }
+    public var requiresFormat3: Bool { requiredFormatVersion >= 3 }
+
+    /// The oldest format version that can hold the style.
+    public var requiredFormatVersion: Int {
+        if role.requiresFormat4 || paletteRef != nil || text?.decoration == .lineThrough { return 4 }
+        return role.requiresFormat3 || text != nil || layout != nil || marker != nil ? 3 : 1
+    }
 
     /// The properties the style sets.
     public var explicitProperties: Set<DocumentStyleProperty> {
@@ -229,6 +257,7 @@ public struct ThemeRoleStyle: Codable, Equatable, Sendable, Identifiable {
         if sizeRef != nil { result.insert(.size) }
         if surfaceRef != nil { result.insert(.surface) }
         if marker != nil { result.insert(.markerKind) }
+        if paletteRef != nil { result.insert(.palette) }
         return result
     }
 }
@@ -241,7 +270,7 @@ public struct ThemeRoleStyle: Codable, Equatable, Sendable, Identifiable {
 /// surface effects, are left out.
 public struct StyleTheme: Codable, Equatable, Sendable, Identifiable {
     /// The newest format version, which this package writes.
-    public static let currentFormatVersion = 3
+    public static let currentFormatVersion = 4
 
     public var formatVersion: Int
     public var id: UUID
@@ -256,14 +285,59 @@ public struct StyleTheme: Codable, Equatable, Sendable, Identifiable {
     public var colors: [ThemeColor]
     public var surfaces: [ThemeSurface]
     public var scales: [ThemeScale]
+    /// Format 4; left out of the JSON when empty, so older themes read and
+    /// write unchanged.
+    public var palettes: [ThemePalette]
     public var styles: [ThemeRoleStyle]
+
+    private enum CodingKeys: String, CodingKey {
+        case formatVersion, id, revision, origin, name, summary, category, basedOn, fonts, colors, surfaces, scales
+        case palettes, styles
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        formatVersion = try container.decode(Int.self, forKey: .formatVersion)
+        id = try container.decode(UUID.self, forKey: .id)
+        revision = try container.decode(Int.self, forKey: .revision)
+        origin = try container.decode(ThemeOrigin.self, forKey: .origin)
+        name = try container.decode(String.self, forKey: .name)
+        summary = try container.decode(String.self, forKey: .summary)
+        category = try container.decode(String.self, forKey: .category)
+        basedOn = try container.decodeIfPresent(ThemeBasedOn.self, forKey: .basedOn)
+        fonts = try container.decode([ThemeFont].self, forKey: .fonts)
+        colors = try container.decode([ThemeColor].self, forKey: .colors)
+        surfaces = try container.decode([ThemeSurface].self, forKey: .surfaces)
+        scales = try container.decode([ThemeScale].self, forKey: .scales)
+        palettes = try container.decodeIfPresent([ThemePalette].self, forKey: .palettes) ?? []
+        styles = try container.decode([ThemeRoleStyle].self, forKey: .styles)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(formatVersion, forKey: .formatVersion)
+        try container.encode(id, forKey: .id)
+        try container.encode(revision, forKey: .revision)
+        try container.encode(origin, forKey: .origin)
+        try container.encode(name, forKey: .name)
+        try container.encode(summary, forKey: .summary)
+        try container.encode(category, forKey: .category)
+        try container.encodeIfPresent(basedOn, forKey: .basedOn)
+        try container.encode(fonts, forKey: .fonts)
+        try container.encode(colors, forKey: .colors)
+        try container.encode(surfaces, forKey: .surfaces)
+        try container.encode(scales, forKey: .scales)
+        if !palettes.isEmpty { try container.encode(palettes, forKey: .palettes) }
+        try container.encode(styles, forKey: .styles)
+    }
 
     public init(
         formatVersion: Int = StyleTheme.currentFormatVersion, id: UUID = UUID(), revision: Int = 0,
         origin: ThemeOrigin = .personal, name: String, summary: String = "", category: String = "",
         basedOn: ThemeBasedOn? = nil, fonts: [ThemeFont], colors: [ThemeColor], surfaces: [ThemeSurface],
-        scales: [ThemeScale], styles: [ThemeRoleStyle]
+        scales: [ThemeScale], palettes: [ThemePalette] = [], styles: [ThemeRoleStyle]
     ) {
+        self.palettes = palettes
         self.formatVersion = formatVersion
         self.id = id
         self.revision = revision
@@ -286,6 +360,14 @@ public struct StyleTheme: Codable, Equatable, Sendable, Identifiable {
     public func style(for role: DocumentStyleRole) -> ThemeRoleStyle? {
         styles.first { $0.role == role }
     }
+
+    /// The oldest format version that can hold the theme.
+    public var requiredFormatVersion: Int {
+        max(palettes.isEmpty ? 1 : 4, styles.map(\.requiredFormatVersion).max() ?? 1)
+    }
+
+    /// The palette with an ID.
+    public func palette(_ id: String) -> ThemePalette? { palettes.first { $0.id == id } }
 
     /// The font with an ID.
     public func font(_ id: String) -> ThemeFont? { fonts.first { $0.id == id } }
@@ -322,7 +404,7 @@ public struct StyleTheme: Codable, Equatable, Sendable, Identifiable {
         result.name = name ?? "\(self.name) Copy"
         result.origin = .personal
         result.revision = 0
-        result.formatVersion = Self.currentFormatVersion
+        result.formatVersion = max(formatVersion, requiredFormatVersion, 3)
         result.basedOn = ThemeBasedOn(id: id, revision: revision)
         return result
     }
@@ -336,7 +418,8 @@ public struct StyleTheme: Codable, Equatable, Sendable, Identifiable {
             (1...100).contains(name.count), summary.count <= 600, category.count <= 60,
             (1...12).contains(fonts.count), (2...32).contains(colors.count),
             (0...24).contains(surfaces.count), (1...48).contains(scales.count),
-            (1...32).contains(styles.count)
+            (0...8).contains(palettes.count), (1...DocumentStyleRole.allCases.count).contains(styles.count),
+            requiredFormatVersion <= formatVersion
         else { throw StyleThemeError.invalidIdentity }
         if let basedOn, basedOn.id == id { throw StyleThemeError.invalidIdentity }
 
@@ -371,6 +454,13 @@ public struct StyleTheme: Codable, Equatable, Sendable, Identifiable {
                 _ = try ThemeHex.normalized(value)
             }
         }
+        for palette in palettes {
+            try register(palette.id, prefix: "palette/")
+            guard !palette.label.isEmpty, (2...16).contains(palette.light.count),
+                palette.dark.count == palette.light.count
+            else { throw StyleThemeError.invalidResource(palette.id) }
+            for value in palette.light + palette.dark { _ = try ThemeHex.normalized(value) }
+        }
         for scale in scales {
             try register(scale.id, prefix: "scale/")
             guard !scale.label.isEmpty, scale.kind.accepts(scale.value, unit: scale.unit) else {
@@ -401,7 +491,7 @@ public struct StyleTheme: Codable, Equatable, Sendable, Identifiable {
         var roles = Set<DocumentStyleRole>()
         for style in styles {
             let role = style.role
-            guard roles.insert(role).inserted, !(style.requiresFormat3 && formatVersion < 3) else {
+            guard roles.insert(role).inserted, style.requiredFormatVersion <= formatVersion else {
                 throw StyleThemeError.invalidRole(role.id)
             }
             if formatVersion >= 3 {
@@ -425,6 +515,7 @@ public struct StyleTheme: Codable, Equatable, Sendable, Identifiable {
             if let ref = style.foregroundRef, colorIndex[ref] == nil {
                 throw StyleThemeError.missingReference(ref)
             }
+            if let ref = style.paletteRef, palette(ref) == nil { throw StyleThemeError.missingReference(ref) }
             if let ref = style.surfaceRef {
                 guard role.permitsSurface else { throw StyleThemeError.invalidRole(role.id) }
                 guard surfaceIDs.contains(ref) else { throw StyleThemeError.missingReference(ref) }
@@ -454,6 +545,12 @@ public struct StyleTheme: Codable, Equatable, Sendable, Identifiable {
             surface.dark = try ThemeHex.normalized(surface.dark)
             surface.darkSecondary = try ThemeHex.normalized(surface.darkSecondary)
             return surface
+        }
+        result.palettes = try palettes.map { palette in
+            var palette = palette
+            palette.light = try palette.light.map(ThemeHex.normalized)
+            palette.dark = try palette.dark.map(ThemeHex.normalized)
+            return palette
         }
         return result
     }
