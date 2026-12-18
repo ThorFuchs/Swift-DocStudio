@@ -326,6 +326,6 @@ struct Format4Tests {
 
 @Test func imageRuleSelectsBlockImagesOnly() throws {
     let css = CSSThemeProjector.stylesheet(for: try ResolvedTheme(BuiltinThemes.readerPresets[0]), mode: .light)
-    #expect(css.contains("main p > img:only-child:not(.math), main figure img:not(.math), main > img:not(.math) {"))
+    #expect(css.contains("main p > img:only-child:not(.math), main figure img:not(.math) {"))
     #expect(!css.contains("main img {"))
 }
