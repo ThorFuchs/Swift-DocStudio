@@ -17,17 +17,26 @@ public struct ImportedDocument: Sendable, Hashable {
     public var media: [String: ImportedMedia]
     /// What was approximated or left out.
     public var notes: [ImportNote]
+    /// Reviewers' comments, in the order they were written; the text marks
+    /// where each one belongs with ``ImportedInline/comment(id:)``.
+    public var comments: [ImportedComment]
+    /// The form fields (content controls) in document order, with what was
+    /// filled in.
+    public var fields: [ImportedField]
 
     /// Creates a document.
     public init(
         title: String? = nil, authors: [String] = [], blocks: [ImportedBlock] = [],
-        media: [String: ImportedMedia] = [:], notes: [ImportNote] = []
+        media: [String: ImportedMedia] = [:], notes: [ImportNote] = [], comments: [ImportedComment] = [],
+        fields: [ImportedField] = []
     ) {
         self.title = title
         self.authors = authors
         self.blocks = blocks
         self.media = media
         self.notes = notes
+        self.comments = comments
+        self.fields = fields
     }
 }
 
@@ -44,7 +53,8 @@ public indirect enum ImportedBlock: Sendable, Hashable {
     /// Preformatted text, such as code.
     case code(String)
     /// A list; each item is a list of blocks, so items can hold nested lists.
-    case list(ordered: Bool, items: [[ImportedBlock]])
+    /// `marker` says how the items are numbered or bulleted.
+    case list(ordered: Bool, items: [[ImportedBlock]], marker: ImportedListMarker = .automatic)
     /// A table.
     case table(ImportedTable)
     /// A formula on its own line, as LaTeX (KaTeX dialect).
@@ -74,6 +84,112 @@ public indirect enum ImportedInline: Sendable, Hashable {
     case lineBreak
     /// A named place that links can point to.
     case bookmark(String)
+    /// Where the comment with this ``ImportedComment/id`` is attached: the
+    /// end of the text it comments on.
+    case comment(id: String)
+    /// A form field that still shows its prompt, so it has no value yet.
+    /// Filled-in fields keep their content as text and are listed in
+    /// ``ImportedDocument/fields``.
+    case field(ImportedField)
+}
+
+/// How the items of a list are marked.
+public struct ImportedListMarker: Sendable, Hashable {
+    /// The kind of marker.
+    public enum Style: String, Sendable, Hashable {
+        /// A bullet for unordered lists, numbers for ordered ones.
+        case automatic
+        case bullet
+        /// 1, 2, 3
+        case decimal
+        /// a, b, c
+        case lowerAlpha
+        /// A, B, C
+        case upperAlpha
+        /// i, ii, iii
+        case lowerRoman
+        /// I, II, III
+        case upperRoman
+        /// No visible marker.
+        case none
+    }
+
+    /// The kind of marker.
+    public var style: Style
+    /// The number of the first item of an ordered list.
+    public var start: Int
+
+    public init(_ style: Style = .automatic, start: Int = 1) {
+        self.style = style
+        self.start = start
+    }
+
+    /// Bullets for unordered lists, numbers from 1 for ordered ones.
+    public static let automatic = Self()
+}
+
+/// A reviewer's comment.
+public struct ImportedComment: Sendable, Hashable, Identifiable {
+    /// The key that ``ImportedInline/comment(id:)`` refers to.
+    public var id: String
+    /// Who wrote it.
+    public var author: String?
+    /// The author's initials.
+    public var initials: String?
+    /// When it was written.
+    public var date: Date?
+    /// The text it comments on, as plain text; empty for a comment on a point.
+    public var anchorText: String
+    /// The comment itself.
+    public var blocks: [ImportedBlock]
+
+    public init(
+        id: String, author: String? = nil, initials: String? = nil, date: Date? = nil, anchorText: String = "",
+        blocks: [ImportedBlock]
+    ) {
+        self.id = id
+        self.author = author
+        self.initials = initials
+        self.date = date
+        self.anchorText = anchorText
+        self.blocks = blocks
+    }
+}
+
+/// A form field, such as a content control in Word.
+public struct ImportedField: Sendable, Hashable {
+    /// What kind of value the field takes.
+    public enum Kind: String, Sendable, Hashable {
+        case text, richText, date, dropDown, comboBox, checkbox, picture, other
+    }
+
+    /// The kind of value.
+    public var kind: Kind
+    /// The name shown to the person filling it in (Word's title).
+    public var title: String?
+    /// The name meant for programs (Word's tag).
+    public var tag: String?
+    /// The prompt shown while the field is empty.
+    public var placeholder: String?
+    /// What was filled in, as plain text; `nil` while the field shows its prompt.
+    public var value: String?
+    /// For a checkbox, whether it is checked.
+    public var isChecked: Bool?
+    /// For a drop-down or combo box, the choices.
+    public var options: [String]
+
+    public init(
+        kind: Kind, title: String? = nil, tag: String? = nil, placeholder: String? = nil, value: String? = nil,
+        isChecked: Bool? = nil, options: [String] = []
+    ) {
+        self.kind = kind
+        self.title = title
+        self.tag = tag
+        self.placeholder = placeholder
+        self.value = value
+        self.isChecked = isChecked
+        self.options = options
+    }
 }
 
 /// Where a link goes.
@@ -164,13 +280,28 @@ public struct ImportedCell: Sendable, Hashable {
 
 /// Something the reader approximated or left out.
 public struct ImportNote: Sendable, Hashable {
+    /// What happened to a feature.
+    public enum Disposition: String, Sendable, Hashable, CaseIterable {
+        /// Carried over in a simpler form, such as endnotes as footnotes.
+        case approximated
+        /// Kept beside the content rather than in it.
+        case keptAsMetadata
+        /// Left out on purpose, such as headers or tracked deletions.
+        case leftOut
+        /// The model has no place for it, such as text boxes.
+        case unsupported
+    }
+
     /// The feature, such as `Comments`.
     public var feature: String
     /// What happened to it, as a sentence.
     public var message: String
+    /// What happened to it, for filtering and counting.
+    public var disposition: Disposition
 
-    public init(feature: String, message: String) {
+    public init(feature: String, message: String, disposition: Disposition = .approximated) {
         self.feature = feature
         self.message = message
+        self.disposition = disposition
     }
 }

@@ -10,9 +10,14 @@ import ProjectArchive
 /// with merged cells, bold, italic, underline, strikethrough, superscript,
 /// subscript, small caps and monospace, links and bookmarks, pictures with
 /// their size and description, footnotes and endnotes, page breaks and
-/// formulas (Office Math, converted to LaTeX). Tracked changes are read as
-/// accepted. Comments, headers, footers, text boxes and page layout are
-/// left out and listed in ``ImportedDocument/notes``.
+/// formulas (Office Math, converted to LaTeX). List markers keep their
+/// numbering style and start number. Comments are kept with their author,
+/// date and the text they refer to (``ImportedDocument/comments``), and
+/// content controls become form fields (``ImportedDocument/fields``); a
+/// field that still shows its prompt is an ``ImportedInline/field(_:)``
+/// instead of the prompt text. Tracked changes are read as accepted.
+/// Headers, footers, text boxes and page layout are left out and listed in
+/// ``ImportedDocument/notes``.
 ///
 /// Reading is in memory and needs no other app, so it works in the App
 /// Sandbox, on iPad and on Linux.
@@ -69,7 +74,7 @@ private struct Paragraph {
     var kind: Kind
     var inlines: [ImportedInline]
     var alignment: ImportedAlignment
-    var list: (id: String, level: Int, ordered: Bool)?
+    var list: (id: String, level: Int, marker: ImportedListMarker)?
     /// Display formulas that make up the whole paragraph.
     var displayMath: [String]
 }
@@ -83,11 +88,17 @@ private enum Piece {
 private struct Reader {
     let parts: [String: Data]
     var styles: [String: Style] = [:]
-    var numbering: [String: [Int: Bool]] = [:]
+    /// The marker of each list level, by numbering instance.
+    var numbering: [String: [Int: ImportedListMarker]] = [:]
     var media: [String: ImportedMedia] = [:]
     var footnotes: [String: [ImportedBlock]] = [:]
     var endnotes: [String: [ImportedBlock]] = [:]
     var counts: [String: Int] = [:]
+    var comments: [ImportedComment] = []
+    /// The comments whose range is open, collecting the text they refer to.
+    var openComments: Set<String> = []
+    var placedComments: Set<String> = []
+    var fields: [ImportedField] = []
     /// The relationships of the part being read, by id.
     var relationships: [String: (target: String, external: Bool)] = [:]
     var partFolder = "word"
@@ -102,6 +113,7 @@ private struct Reader {
         partFolder = (main as NSString).deletingLastPathComponent
         readStyles()
         readNumbering()
+        readComments()
         footnotes = readNotes(part: partFolder + "/footnotes.xml", element: "footnote")
         endnotes = readNotes(part: partFolder + "/endnotes.xml", element: "endnote")
         relationships = readRelationships(of: main)
@@ -110,28 +122,32 @@ private struct Reader {
         guard let body = root.child("body") else { throw DocxReader.Error.invalidPackage("the document has no body") }
         let blocks = readBlocks(body)
 
+        counts["unplacedComment"] = comments.filter { !placedComments.contains($0.id) }.count
         var notes: [ImportNote] = []
-        if let comments = parts[partFolder + "/comments.xml"].flatMap({ try? XMLNode.parse($0) }) {
-            let count = comments.children("comment").count
-            if count > 0 {
-                notes.append(ImportNote(feature: "Comments", message: "\(count) comment(s) were left out."))
-            }
-        }
         if parts.keys.contains(where: { $0.hasPrefix(partFolder + "/header") || $0.hasPrefix(partFolder + "/footer") })
         {
-            notes.append(ImportNote(feature: "Headers and footers", message: "Headers and footers were left out."))
+            notes.append(
+                ImportNote(
+                    feature: "Headers and footers", message: "Headers and footers were left out.",
+                    disposition: .leftOut))
         }
-        let messages: [(String, String, String)] = [
-            ("deleted", "Tracked changes", "%d tracked deletion(s) were dropped; insertions were kept."),
-            ("endnote", "Endnotes", "%d endnote(s) became footnotes."),
-            ("textbox", "Text boxes", "%d text box(es) and shape(s) were left out."),
-            ("object", "Embedded objects", "%d embedded object(s), such as charts, were left out."),
-            ("externalImage", "Linked pictures", "%d linked picture(s) outside the document were left out."),
-            ("symbol", "Symbols", "%d symbol character(s) from symbol fonts were left out."),
+        let messages: [(String, String, String, ImportNote.Disposition)] = [
+            ("deleted", "Tracked changes", "%d tracked deletion(s) were dropped; insertions were kept.", .leftOut),
+            ("endnote", "Endnotes", "%d endnote(s) became footnotes.", .approximated),
+            (
+                "numberFormat", "List numbering", "%d list level(s) with another numbering style became 1, 2, 3.",
+                .approximated
+            ),
+            ("unplacedComment", "Comments", "%d comment(s) had no place in the text.", .keptAsMetadata),
+            ("textbox", "Text boxes", "%d text box(es) and shape(s) were left out.", .unsupported),
+            ("object", "Embedded objects", "%d embedded object(s), such as charts, were left out.", .unsupported),
+            ("externalImage", "Linked pictures", "%d linked picture(s) outside the document were left out.", .leftOut),
+            ("symbol", "Symbols", "%d symbol character(s) from symbol fonts were left out.", .unsupported),
         ]
-        for (key, feature, format) in messages {
+        for (key, feature, format, disposition) in messages {
             if let count = counts[key], count > 0 {
-                notes.append(ImportNote(feature: feature, message: String(format: format, count)))
+                notes.append(
+                    ImportNote(feature: feature, message: String(format: format, count), disposition: disposition))
             }
         }
         let properties = parts["docProps/core.xml"].flatMap { try? XMLNode.parse($0) }
@@ -141,7 +157,7 @@ private struct Reader {
             .split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } ?? []
         return ImportedDocument(
             title: coreTitle?.isEmpty == false ? coreTitle : title, authors: authors, blocks: blocks, media: media,
-            notes: notes)
+            notes: notes, comments: comments, fields: fields)
     }
 
     // MARK: Package
@@ -208,14 +224,12 @@ private struct Reader {
 
     mutating func readNumbering() {
         guard let data = parts[partFolder + "/numbering.xml"], let root = try? XMLNode.parse(data) else { return }
-        var abstract: [String: [Int: Bool]] = [:]
+        var abstract: [String: [Int: ImportedListMarker]] = [:]
         for definition in root.children("abstractNum") {
             guard let id = definition.attribute("abstractNumId") else { continue }
-            var levels: [Int: Bool] = [:]
+            var levels: [Int: ImportedListMarker] = [:]
             for level in definition.children("lvl") {
-                let index = Int(level.attribute("ilvl") ?? "0") ?? 0
-                let format = level.value(of: "numFmt")?.lowercased() ?? "decimal"
-                levels[index] = !["bullet", "none"].contains(format)
+                levels[Int(level.attribute("ilvl") ?? "0") ?? 0] = marker(level)
             }
             abstract[id] = levels
         }
@@ -223,8 +237,35 @@ private struct Reader {
             guard let id = instance.attribute("numId"), let abstractID = instance.value(of: "abstractNumId") else {
                 continue
             }
-            numbering[id] = abstract[abstractID] ?? [:]
+            var levels = abstract[abstractID] ?? [:]
+            for override in instance.children("lvlOverride") {
+                let index = Int(override.attribute("ilvl") ?? "0") ?? 0
+                if let level = override.child("lvl") { levels[index] = marker(level) }
+                if let start = override.value(of: "startOverride").flatMap(Int.init) {
+                    levels[index, default: ImportedListMarker(.decimal)].start = start
+                }
+            }
+            numbering[id] = levels
         }
+    }
+
+    /// The marker of a `w:lvl`. Numbering styles a list can't show, such
+    /// as spelled-out or East Asian numbers, become decimal and are counted.
+    mutating func marker(_ level: XMLNode) -> ImportedListMarker {
+        let style: ImportedListMarker.Style
+        switch level.value(of: "numFmt") ?? "decimal" {
+        case "bullet": style = .bullet
+        case "none": style = .none
+        case "decimal", "decimalZero": style = .decimal
+        case "lowerLetter": style = .lowerAlpha
+        case "upperLetter": style = .upperAlpha
+        case "lowerRoman": style = .lowerRoman
+        case "upperRoman": style = .upperRoman
+        default:
+            style = .decimal
+            counts["numberFormat", default: 0] += 1
+        }
+        return ImportedListMarker(style, start: level.value(of: "start").flatMap(Int.init) ?? 1)
     }
 
     /// A style and the styles it is based on, nearest first.
@@ -244,6 +285,98 @@ private struct Reader {
         return ["courier", "consolas", "menlo", "monaco", "mono", "lucida console", "source code"].contains {
             font.contains($0)
         }
+    }
+
+    // MARK: Comments
+
+    mutating func readComments() {
+        let part = partFolder + "/comments.xml"
+        guard let data = parts[part], let root = try? XMLNode.parse(data) else { return }
+        let saved = relationships
+        relationships = readRelationships(of: part)
+        defer { relationships = saved }
+        let dates = ISO8601DateFormatter()
+        for comment in root.children("comment") {
+            guard let id = comment.attribute("id") else { continue }
+            comments.append(
+                ImportedComment(
+                    id: id, author: comment.attribute("author").flatMap { $0.isEmpty ? nil : $0 },
+                    initials: comment.attribute("initials").flatMap { $0.isEmpty ? nil : $0 },
+                    date: comment.attribute("date").flatMap { dates.date(from: $0) }, blocks: readBlocks(comment)))
+        }
+    }
+
+    /// Opens or closes a comment range, or does nothing for other elements.
+    mutating func commentRange(_ element: XMLNode) -> Bool {
+        guard let id = element.attribute("id") else { return false }
+        switch element.name {
+        case "commentRangeStart": openComments.insert(id)
+        case "commentRangeEnd": openComments.remove(id)
+        default: return false
+        }
+        return true
+    }
+
+    /// Adds visible text to the comments whose range is open.
+    mutating func anchor(_ text: String) {
+        guard !openComments.isEmpty else { return }
+        for index in comments.indices where openComments.contains(comments[index].id) {
+            comments[index].anchorText += text
+        }
+    }
+
+    // MARK: Form fields
+
+    /// The field a content control (`w:sdt`) stands for, or `nil` for
+    /// controls that only group content, such as a table of contents.
+    static func field(_ control: XMLNode) -> (field: ImportedField, showsPrompt: Bool)? {
+        let properties = control.child("sdtPr")
+        let kind: ImportedField.Kind
+        var options: [String] = []
+        var isChecked: Bool?
+        if let properties {
+            if properties.child("docPartObj") != nil || properties.child("group") != nil
+                || properties.child("citation") != nil || properties.child("bibliography") != nil
+                || properties.child("equation") != nil
+            {
+                return nil
+            }
+            if let checkbox = properties.child("checkbox") {
+                kind = .checkbox
+                isChecked = checkbox.isOn("checked") ?? false
+            } else if let list = properties.child("dropDownList") ?? properties.child("comboBox") {
+                kind = list.name == "comboBox" ? .comboBox : .dropDown
+                options = list.children("listItem").compactMap { $0.attribute("displayText") ?? $0.attribute("value") }
+            } else if properties.child("date") != nil {
+                kind = .date
+            } else if properties.child("picture") != nil {
+                kind = .picture
+            } else if properties.child("text") != nil {
+                kind = .text
+            } else if properties.child("richText") != nil || !properties.elements.contains(where: Self.isTypeElement) {
+                kind = .richText
+            } else {
+                kind = .other
+            }
+        } else {
+            kind = .richText
+        }
+        let showsPrompt = properties?.isOn("showingPlcHdr") == true
+        let content = control.child("sdtContent").map { $0.descendants("t").map(\.text).joined() } ?? ""
+        let field = ImportedField(
+            kind: kind, title: properties?.value(of: "alias").flatMap { $0.isEmpty ? nil : $0 },
+            tag: properties?.value(of: "tag").flatMap { $0.isEmpty ? nil : $0 },
+            placeholder: showsPrompt && !content.isEmpty ? content : nil, value: showsPrompt ? nil : content,
+            isChecked: isChecked, options: options)
+        return (field, showsPrompt)
+    }
+
+    /// Whether an `w:sdtPr` child names the kind of control.
+    static func isTypeElement(_ node: XMLNode) -> Bool {
+        [
+            "text", "richText", "date", "dropDownList", "comboBox", "checkbox", "picture", "docPartList", "docPartObj",
+            "group", "citation", "bibliography", "equation",
+        ].contains(node.name)
     }
 
     // MARK: Notes
@@ -273,9 +406,17 @@ private struct Reader {
             case "tbl":
                 paragraphs.append(.block(.table(readTable(element))))
             case "sdt":
-                if let content = element.child("sdtContent") { paragraphs += readBlocks(content).map(Either.block) }
+                let field = Self.field(element)
+                if let field { fields.append(field.field) }
+                if let field, field.showsPrompt {
+                    paragraphs.append(.block(.paragraph([.field(field.field)])))
+                } else if let content = element.child("sdtContent") {
+                    paragraphs += readBlocks(content).map(Either.block)
+                }
             case "customXml", "ins", "moveTo":
                 paragraphs += readBlocks(element).map(Either.block)
+            case "commentRangeStart", "commentRangeEnd":
+                _ = commentRange(element)
             case "del", "moveFrom":
                 counts["deleted", default: 0] += 1
             default:
@@ -313,13 +454,13 @@ private struct Reader {
             kind = .code
         }
 
-        var list: (String, Int, Bool)?
+        var list: (String, Int, ImportedListMarker)?
         let numPr = properties?.child("numPr")
         let numberingID = numPr?.value(of: "numId") ?? styleChain.lazy.compactMap(\.numbering?.id).first
         if let numberingID, numberingID != "0", case .body = kind {
             let level =
                 numPr?.value(of: "ilvl").flatMap(Int.init) ?? styleChain.lazy.compactMap(\.numbering?.level).first ?? 0
-            list = (numberingID, level, numbering[numberingID]?[level] ?? false)
+            list = (numberingID, level, numbering[numberingID]?[level] ?? ImportedListMarker(.bullet))
         }
 
         let alignment: ImportedAlignment =
@@ -401,7 +542,15 @@ private struct Reader {
             case "ins", "moveTo", "smartTag", "customXml", "fldSimple", "dir", "bdo":
                 readInline(element, style: style, into: &pieces)
             case "sdt":
-                if let content = element.child("sdtContent") { readInline(content, style: style, into: &pieces) }
+                let field = Self.field(element)
+                if let field { fields.append(field.field) }
+                if let field, field.showsPrompt {
+                    pieces.append(.inline(.field(field.field)))
+                } else if let content = element.child("sdtContent") {
+                    readInline(content, style: style, into: &pieces)
+                }
+            case "commentRangeStart", "commentRangeEnd":
+                _ = commentRange(element)
             case "del", "moveFrom":
                 counts["deleted", default: 0] += 1
             case "oMath":
@@ -419,9 +568,16 @@ private struct Reader {
         for element in run.elements {
             switch element.name {
             case "t":
+                anchor(element.text)
                 pieces.append(.inline(.text(element.text, style)))
             case "tab", "ptab":
+                anchor(" ")
                 pieces.append(.inline(.text(" ", style)))
+            case "commentReference":
+                if let id = element.attribute("id"), comments.contains(where: { $0.id == id }) {
+                    placedComments.insert(id)
+                    pieces.append(.inline(.comment(id: id)))
+                }
             case "br":
                 if element.attribute("type") == "page" {
                     pieces.append(.pageBreak)
@@ -656,11 +812,19 @@ private struct Reader {
                 entries[entries.count - 1].append(nested)
                 continue
             }
-            if item.ordered != start.ordered || (item.id != start.id && level == 0 && !entries.isEmpty) { break }
+            if item.marker.isOrdered != start.marker.isOrdered
+                || (item.id != start.id && level == 0 && !entries.isEmpty)
+            {
+                break
+            }
             entries.append(Self.blocks(of: paragraph))
             index += 1
         }
-        return .list(ordered: start.ordered, items: entries)
+        // Plain bullets and numbers from 1 are what `.automatic` means.
+        let marker =
+            start.marker == ImportedListMarker(.bullet) || start.marker == ImportedListMarker(.decimal)
+            ? .automatic : start.marker
+        return .list(ordered: start.marker.isOrdered, items: entries, marker: marker)
     }
 
     static func blocks(of paragraph: Paragraph) -> [ImportedBlock] {
@@ -695,8 +859,10 @@ private struct Reader {
             if trimmed.isEmpty { merged.removeLast() } else { merged[merged.count - 1] = .text(trimmed, style) }
         }
         let visible = merged.contains { inline in
-            if case .bookmark = inline { return false }
-            return true
+            switch inline {
+            case .bookmark, .comment: false
+            default: true
+            }
         }
         return visible ? merged : []
     }
@@ -712,4 +878,9 @@ private struct Reader {
             }
         }.joined()
     }
+}
+
+extension ImportedListMarker {
+    /// Whether the items are numbered.
+    var isOrdered: Bool { ![.bullet, .none].contains(style) }
 }

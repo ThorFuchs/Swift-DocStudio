@@ -33,7 +33,7 @@ private let numbering = """
 /// A Word document with `body` as the content of `w:body`.
 private func docx(
     _ body: String, footnotes: String? = nil, endnotes: String? = nil, comments: String? = nil,
-    relationships: String = "", media: [String: Data] = [:], core: String? = nil
+    relationships: String = "", media: [String: Data] = [:], core: String? = nil, numbering: String = numbering
 ) throws -> Data {
     var files: [String: String] = [
         "[Content_Types].xml": #"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>"#,
@@ -217,6 +217,123 @@ struct DocxReaderTests {
             ])
         let features = Set(document.notes.map(\.feature))
         #expect(features == ["Comments", "Tracked changes", "Endnotes"])
+        let dispositions = Dictionary(uniqueKeysWithValues: document.notes.map { ($0.feature, $0.disposition) })
+        #expect(
+            dispositions == ["Comments": .keptAsMetadata, "Tracked changes": .leftOut, "Endnotes": .approximated])
+        #expect(document.comments.map(\.blocks) == [[.paragraph([t("Kommentar")])]])
+    }
+
+    @Test func readsCommentsWithAuthorDateAndTheTextTheyReferTo() throws {
+        let comments = """
+            <w:comment w:id="3" w:author="Ada Lovelace" w:initials="AL" w:date="2026-03-01T10:15:00Z">\
+            <w:p>\(r("Bitte prüfen."))</w:p><w:p>\(r("Quelle?", "<w:b/>"))</w:p></w:comment>
+            <w:comment w:id="4" w:author="">\(p(r("Punkt")))</w:comment>
+            """
+        let body =
+            p(
+                r("Vor ") + #"<w:commentRangeStart w:id="3"/>"# + r("markiert") + "<w:r><w:tab/></w:r>")
+            + p(r("weiter") + #"<w:commentRangeEnd w:id="3"/><w:r><w:commentReference w:id="3"/></w:r>"# + r(" Ende"))
+            + p(r("Hier") + #"<w:r><w:commentReference w:id="4"/></w:r>"#)
+        let document = try DocxReader.read(docx(body, comments: comments))
+        #expect(
+            document.blocks == [
+                .paragraph([t("Vor markiert")]),
+                .paragraph([t("weiter"), .comment(id: "3"), t(" Ende")]),
+                .paragraph([t("Hier"), .comment(id: "4")]),
+            ])
+        #expect(
+            document.comments == [
+                ImportedComment(
+                    id: "3", author: "Ada Lovelace", initials: "AL", date: Date(timeIntervalSince1970: 1_772_360_100),
+                    anchorText: "markiert weiter",
+                    blocks: [.paragraph([t("Bitte prüfen.")]), .paragraph([t("Quelle?", .bold)])]),
+                ImportedComment(id: "4", blocks: [.paragraph([t("Punkt")])]),
+            ])
+        #expect(document.notes.isEmpty)
+    }
+
+    @Test func readsContentControlsAsFormFields() throws {
+        let prompt =
+            #"<w:sdtContent><w:r><w:rPr><w:rStyle w:val="PlaceholderText"/></w:rPr><w:t>Name eingeben</w:t></w:r></w:sdtContent>"#
+        let body = [
+            p(
+                r("Name: ")
+                    + #"<w:sdt><w:sdtPr><w:alias w:val="Kundenname"/><w:tag w:val="customer"/><w:showingPlcHdr/><w:text/></w:sdtPr>\#(prompt)</w:sdt>"#
+            ),
+            p(
+                r("Datum: ")
+                    + #"<w:sdt><w:sdtPr><w:tag w:val="date"/><w:date w:fullDate="2026-12-19T00:00:00Z"/></w:sdtPr><w:sdtContent>\#(r("19.12.2026"))</w:sdtContent></w:sdt>"#
+                    + #"<w:sdt><w:sdtPr><w14:checkbox xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"><w14:checked w14:val="1"/></w14:checkbox></w:sdtPr><w:sdtContent>\#(r("☒"))</w:sdtContent></w:sdt>"#
+            ),
+            #"<w:sdt><w:sdtPr><w:alias w:val="Status"/><w:showingPlcHdr/><w:dropDownList><w:listItem w:displayText="Offen" w:value="open"/><w:listItem w:value="done"/></w:dropDownList></w:sdtPr><w:sdtContent>\#(p(r("Wählen Sie ein Element aus.")))</w:sdtContent></w:sdt>"#,
+            #"<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val="Table of Contents"/></w:docPartObj></w:sdtPr><w:sdtContent>\#(p(r("Inhalt")))</w:sdtContent></w:sdt>"#,
+            #"<w:sdt><w:sdtContent>\#(p(r("Freitext")))</w:sdtContent></w:sdt>"#,
+        ].joined()
+        let document = try DocxReader.read(docx(body))
+        let name = ImportedField(kind: .text, title: "Kundenname", tag: "customer", placeholder: "Name eingeben")
+        let status = ImportedField(
+            kind: .dropDown, title: "Status", placeholder: "Wählen Sie ein Element aus.", options: ["Offen", "done"])
+        #expect(
+            document.blocks == [
+                .paragraph([t("Name: "), .field(name)]),
+                .paragraph([t("Datum: 19.12.2026☒")]),
+                .paragraph([.field(status)]),
+                .paragraph([t("Inhalt")]),
+                .paragraph([t("Freitext")]),
+            ])
+        #expect(
+            document.fields == [
+                name,
+                ImportedField(kind: .date, tag: "date", value: "19.12.2026"),
+                ImportedField(kind: .checkbox, value: "☒", isChecked: true),
+                status,
+                ImportedField(kind: .richText, value: "Freitext"),
+            ])
+    }
+
+    @Test func keepsListMarkersAndStartNumbers() throws {
+        let numbering = """
+            <w:numbering \(w)>
+              <w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:start w:val="3"/><w:numFmt w:val="lowerRoman"/></w:lvl><w:lvl w:ilvl="1"><w:numFmt w:val="upperLetter"/></w:lvl></w:abstractNum>
+              <w:abstractNum w:abstractNumId="2"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/></w:lvl></w:abstractNum>
+              <w:abstractNum w:abstractNumId="3"><w:lvl w:ilvl="0"><w:numFmt w:val="chineseCounting"/></w:lvl></w:abstractNum>
+              <w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num>
+              <w:num w:numId="2"><w:abstractNumId w:val="2"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="5"/></w:lvlOverride></w:num>
+              <w:num w:numId="3"><w:abstractNumId w:val="3"/></w:num>
+            </w:numbering>
+            """
+        let item = { (text: String, numID: Int, level: Int) in
+            p(r(text), properties: #"<w:numPr><w:ilvl w:val="\#(level)"/><w:numId w:val="\#(numID)"/></w:numPr>"#)
+        }
+        let body = [
+            item("drei", 1, 0), item("A", 1, 1), item("vier", 1, 0), p(r("–")), item("fünf", 2, 0), p(r("–")),
+            item("eins", 3, 0),
+        ].joined()
+        let document = try DocxReader.read(docx(body, numbering: numbering))
+        #expect(
+            document.blocks == [
+                .list(
+                    ordered: true,
+                    items: [
+                        [
+                            .paragraph([t("drei")]),
+                            .list(
+                                ordered: true, items: [[.paragraph([t("A")])]], marker: ImportedListMarker(.upperAlpha)),
+                        ],
+                        [.paragraph([t("vier")])],
+                    ], marker: ImportedListMarker(.lowerRoman, start: 3)),
+                .paragraph([t("–")]),
+                .list(
+                    ordered: true, items: [[.paragraph([t("fünf")])]], marker: ImportedListMarker(.decimal, start: 5)),
+                .paragraph([t("–")]),
+                .list(ordered: true, items: [[.paragraph([t("eins")])]]),
+            ])
+        #expect(
+            document.notes == [
+                ImportNote(
+                    feature: "List numbering", message: "1 list level(s) with another numbering style became 1, 2, 3.",
+                    disposition: .approximated)
+            ])
     }
 
     @Test func groupsQuotesCodeAndSplitsAtPageBreaks() throws {
