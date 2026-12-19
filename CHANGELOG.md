@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `DocumentImport`: Word comments are read into `ImportedDocument.comments`
+  (`ImportedComment`: author, initials, date, the text they refer to and
+  their content); `ImportedInline.comment(id:)` marks where each one belongs.
+- Content controls become form fields: `ImportedDocument.fields`
+  (`ImportedField`: kind, title, tag, prompt, value, checkbox state, list
+  choices). A control that still shows its prompt is read as
+  `ImportedInline.field(_:)` instead of the prompt text.
+- Lists keep their marker style and start number:
+  `ImportedBlock.list(ordered:items:marker:)` with `ImportedListMarker`.
+  Plain bullets and numbers from 1 stay `.automatic`; numbering styles a
+  list can't show become decimal and are reported.
+- `ImportNote.disposition`: approximated, kept as metadata, left out or
+  unsupported.
+
+### Source compatibility
+
+- `ImportedInline` has the new cases `comment(id:)` and `field(_:)`:
+  exhaustive switches over it need them or a `default`. Patterns that match
+  `.list(ordered:items:)` need the third value `marker`.
+
 ## 0.8.1
 
 ### Fixed

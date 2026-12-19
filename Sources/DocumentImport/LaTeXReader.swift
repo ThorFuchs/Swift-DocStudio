@@ -56,7 +56,7 @@ public enum LaTeXReader {
             case .link(_, let content): result += plainText(content)
             case .lineBreak: result += " "
             case .math(let latex): result += latex
-            case .image, .footnote, .bookmark: break
+            case .image, .footnote, .bookmark, .comment, .field: break
             }
         }
         return result.split(whereSeparator: \.isWhitespace).joined(separator: " ")

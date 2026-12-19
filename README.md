@@ -280,14 +280,21 @@ let document = try DocxReader.read(contentsOf: url)
 document.title   // from the Title paragraph or the document properties
 document.blocks  // [.title(...), .heading(level: 1, ...), .paragraph(...), ...]
 document.media   // images by relationship ID, with file names
-document.notes   // what was left out or simplified, for the import report
+document.notes   // what was left out or simplified, each with a disposition
+document.comments // reviewers' comments with author, date and the text they refer to
+document.fields  // content controls as form fields, with title, tag and value
 ```
 
 Headings come from outline levels and heading styles (also localized and
-derived ones), lists from Word numbering, tables keep merged cells, and
-equations (OMML) become LaTeX. Comments, headers and footers, text boxes,
-embedded objects and deleted tracked changes are left out and reported in
-`notes`.
+derived ones), lists from Word numbering with their marker style (bullets,
+numbers, letters, Roman numerals) and start number, tables keep merged
+cells, and equations (OMML) become LaTeX. Comments are kept beside the text,
+and `.comment(id:)` marks where each one belongs. A content control that
+still shows its prompt becomes `.field(...)` instead of the prompt text.
+Headers and footers, text boxes, embedded objects and deleted tracked
+changes are left out and reported in `notes`, where `disposition` says
+whether a feature was approximated, kept as metadata, left out or isn't
+supported.
 
 `LaTeXReader` reads LaTeX into the same model, without running TeX. It
 covers what most articles, theses and notes use: sections and chapters, text
