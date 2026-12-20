@@ -4,6 +4,13 @@
 
 ### Added
 
+- `DocumentStyles`: a resource evidence test model behind
+  `@_spi(ResourceEvidence)`, not a public contract (#13).
+  `ResourceEvidence` records the face each font use actually got (exact,
+  named preview substitute or unverifiable) and digests it with the style
+  identity, mode and versions into an output key. Stored themes and
+  `styleIdentity` are unchanged. `Examples/ResourceEvidenceClient` uses it
+  from outside the package.
 - `DocumentImport`: Word comments are read into `ImportedDocument.comments`
   (`ImportedComment`: author, initials, date, the text they refer to and
   their content); `ImportedInline.comment(id:)` marks where each one belongs.
