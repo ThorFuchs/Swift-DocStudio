@@ -1,5 +1,10 @@
 # Swift-DocStudio
 
+> [!IMPORTANT]
+> **This repository is archived and no longer maintained.** Its parts live on in two packages:
+> [Swift-Style-Engine](https://github.com/ThorFuchs/Swift-Style-Engine) has the styles and the font library, and
+> [Swift-DocumentKit](https://github.com/ThorFuchs/Swift-DocumentKit) has export, project folders and archives.
+
 Building blocks shared by the document apps ViewMarkdown, TypstDocs and
 CodeDocs: fonts, styles, export and project folders. Each product stands alone, so an app
 links only what it uses. The package has no dependencies; `ProjectArchive`
